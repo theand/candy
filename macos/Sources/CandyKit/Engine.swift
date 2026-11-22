@@ -35,7 +35,7 @@ struct PixelRect: Equatable, Sendable {
 }
 struct DocumentState: Sendable {
   let width: Int, height: Int
-  let stateID: UInt64, revision: UInt64
+  let revision: UInt64
   let dirty: Bool, canUndo: Bool, canRedo: Bool
   var size: CGSize { CGSize(width: width, height: height) }
 }
@@ -103,8 +103,8 @@ final class RustDocument: @unchecked Sendable {
   func state() throws -> DocumentState {
     let s = try checked { candy_document_state(handle, $0) }
     return DocumentState(
-      width: Int(s.width), height: Int(s.height), stateID: s.state_id,
-      revision: s.revision, dirty: s.dirty != 0, canUndo: s.can_undo != 0, canRedo: s.can_redo != 0)
+      width: Int(s.width), height: Int(s.height), revision: s.revision,
+      dirty: s.dirty != 0, canUndo: s.can_undo != 0, canRedo: s.can_redo != 0)
   }
   func render() throws -> RenderedDocument {
     guard let p = try checked({ candy_document_preview(handle, $0) }) else {

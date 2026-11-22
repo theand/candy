@@ -2,7 +2,6 @@ import AppKit
 
 @MainActor
 final class DocumentSession {
-  let id = UUID()
   private let worker = DispatchQueue(label: "me.told.candy.app.document", qos: .userInitiated)
   private var engine: RustDocument?
   private(set) var state: DocumentState?
