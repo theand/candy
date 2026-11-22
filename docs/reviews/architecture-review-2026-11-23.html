@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Candy 구조 점검</title>
+  <style>
+    :root {
+      color-scheme: light;
+      background: #f5f2eb;
+      color: #1c292b;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f5f2eb;
+      color: #1c292b;
+      font-size: 17px;
+      line-height: 1.78;
+    }
+    .page {
+      width: min(calc(100% - 32px), 70rem);
+      margin: 0 auto;
+      padding: 64px 0 88px;
+    }
+    .report-header {
+      padding-bottom: 36px;
+      border-bottom: 1px solid #9ba7a3;
+    }
+    h1, h2, h3, figcaption {
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      text-wrap: balance;
+    }
+    h1 {
+      margin: 0 0 24px;
+      color: #132f32;
+      font-size: clamp(2.35rem, 6vw, 4rem);
+      font-weight: 720;
+      letter-spacing: -0.055em;
+      line-height: 1.14;
+    }
+    h2 {
+      margin: 0 0 24px;
+      color: #173d40;
+      font-size: clamp(1.75rem, 4vw, 2.55rem);
+      font-weight: 680;
+      letter-spacing: -0.035em;
+      line-height: 1.3;
+    }
+    h3 {
+      margin: 0 0 14px;
+      color: #1c3c3e;
+      font-size: 1.2rem;
+      line-height: 1.4;
+    }
+    p { margin: 0 0 18px; }
+    a {
+      color: #075b88;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.18em;
+      overflow-wrap: anywhere;
+    }
+    a:hover { color: #073f60; }
+    a:focus-visible {
+      outline: 3px solid #145d58;
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+    code {
+      color: #263c42;
+      font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Liberation Mono", monospace;
+      font-size: 0.9em;
+      overflow-wrap: anywhere;
+    }
+    .metadata {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      gap: 5px 18px;
+      max-width: 60rem;
+      margin: 0;
+      color: #33474a;
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+    .metadata dt { font-weight: 680; }
+    .metadata dd { margin: 0; overflow-wrap: anywhere; }
+    main { padding-top: 42px; }
+    .summary {
+      padding-bottom: 42px;
+      border-bottom: 1px solid #9ba7a3;
+    }
+    .summary p:last-child,
+    .report-section p:last-child { margin-bottom: 0; }
+    .report-section {
+      padding: 42px 0;
+      border-bottom: 1px solid #9ba7a3;
+      scroll-margin-top: 24px;
+    }
+    .strength { margin: -4px 0 18px; }
+    .strength strong { margin-right: 0.45em; color: #33474a; }
+    .easy {
+      margin: 0 0 26px;
+      padding: 18px 22px;
+      border-left: 4px solid #276c65;
+      background: #e8efea;
+      color: #1c292b;
+    }
+    .easy strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #174c49;
+    }
+    .detail-block { margin-top: 24px; }
+    .detail-block > strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #173d40;
+    }
+    ul {
+      margin: 12px 0 0;
+      padding-left: 1.25rem;
+    }
+    li { padding-left: 0.15rem; }
+    li + li { margin-top: 9px; }
+    .comparison {
+      margin: 28px 0 0;
+      padding: 22px 22px 18px;
+      border: 1px solid #aab5b1;
+      border-radius: 12px;
+      background: #fbfaf6;
+    }
+    .comparison figcaption {
+      margin-bottom: 16px;
+      color: #32484a;
+      font-size: 0.9rem;
+      font-weight: 650;
+    }
+    .diagram-svg {
+      display: block;
+      width: 100%;
+      max-width: 600px;
+      height: auto;
+      margin: 0 auto;
+      overflow: visible;
+    }
+    .diagram-svg text {
+      fill: #1c292b;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      font-size: 17px;
+    }
+    .diagram-svg .column-title {
+      fill: #29494b;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .diagram-svg .label { font-weight: 570; }
+    .diagram-svg .node-current {
+      fill: #f2ead8;
+      stroke: #53666a;
+      stroke-width: 2;
+    }
+    .diagram-svg .node-next {
+      fill: #e0eeea;
+      stroke: #36645e;
+      stroke-width: 2;
+    }
+    .diagram-svg .connector {
+      fill: none;
+      stroke: #376b65;
+      stroke-width: 2.5;
+    }
+    @media (max-width: 600px) {
+      .page { width: min(calc(100% - 24px), 70rem); padding: 34px 0 52px; }
+      body { font-size: 16px; }
+      .report-header { padding-bottom: 26px; }
+      .metadata { gap: 4px 12px; font-size: 0.84rem; }
+      main { padding-top: 30px; }
+      .summary { padding-bottom: 30px; }
+      .report-section { padding: 32px 0; }
+      .easy { padding: 15px 16px; }
+      .comparison { padding: 16px 12px 14px; }
+      .diagram-svg text { font-size: 23px; }
+      .diagram-svg .column-title { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="report-header">
+      <h1>Candy 구조 점검</h1>
+      <dl class="metadata">
+        <dt>작성</dt>
+        <dd>2026-11-23 01:30 KST</dd>
+        <dt>갱신</dt> <dd>2026-11-23 01:41 KST</dd>
+        <dt>모델</dt>
+        <dd>Codex (GPT-6, 조사 및 Markdown), Codex (GPT-6 Luna max, HTML 변환)</dd>
+        <dt>기준</dt>
+        <dd><code>theand-fork</code> · <code>f814c9ca587370cd60749e9426cd02b2ecce3745</code></dd>
+      </dl>
+    </header>
+    <main>
+      <section class="summary" aria-labelledby="summary-title">
+        <h2 id="summary-title">요약</h2>
+        <p><strong>쉽게 말하면</strong> 같은 이미지 형식 목록을 열기 창과 앱 번들에 각각 적고, 내보내기 품질 규칙도 편집기와 인코더에서 함께 관리합니다. 열기 형식은 목록의 소유자를 한곳으로 좁히기 쉽습니다. 내보내기는 실제 인코더 규칙부터 모으고 편집기의 표시 순서와 저장 흐름을 유지할 수 있습니다.</p>
+        <p>최근 65개 커밋에서 자주 바뀐 앱 빌드 스크립트, macOS 이미지 처리, Swift 편집기, Rust CLI를 중심으로 코드와 테스트를 읽었습니다. 활성·아카이브 문서와 숨김 가이드, 전체 로컬 ref의 문서 이력에서 후보별 책임과 소스 경로를 대조했습니다. 전용 백로그나 기존 구조 개선 인계 문서는 없었습니다. 이미 반영된 네이티브 앱 전환, 신규 포맷 지원, SVG 등록, 저장 품질 옵션과 HEIC 호환 수정은 이력으로 연결했습니다. 샘플 이미지 경로 공용화는 이 점검의 기준 커밋에 포함돼 있습니다.</p>
+      </section>
+
+      <section class="report-section" id="arch-001-열기-형식-목록-일원화" aria-labelledby="arch-001-title">
+        <h2 id="arch-001-title">ARCH-001 열기 형식 목록 일원화</h2>
+        <p class="strength"><strong>권장 강도</strong> 높음</p>
+        <p class="easy"><strong>쉽게 말하면</strong> Finder의 ‘다음으로 열기’와 Candy의 열기 창이 같은 형식 목록을 각자 들고 있습니다. 목록을 한곳에서 관리하면 형식을 추가할 때 한 번만 고치면 됩니다. Finder의 문서 연결 정책과 현재 macOS에서 인식하는 형식만 표시하는 동작은 유지합니다.</p>
+
+        <div class="detail-block">
+          <strong>문제</strong>
+          <p>두 소비자가 각각 21개 식별자를 관리합니다. 디버그 번들의 <code>LSItemContentTypes</code>를 읽어 Swift 목록과 비교한 결과 값과 순서가 모두 같았습니다. 포맷 확대(<code>fa6f5f1</code>)와 SVG 등록(<code>9be8ccd</code>)은 두 위치를 모두 수정했습니다.</p>
+          <ul>
+            <li><a href="../../macos/Sources/CandyKit/Application.swift#L75">Application.swift</a>에서 열기 패널에 식별자를 전달하고 현재 OS가 해석하는 <code>UTType</code>만 남깁니다.</li>
+            <li><a href="../../scripts/build-app.sh#L66">build-app.sh</a>에서 Launch Services가 읽는 문서 유형과 <code>LSHandlerRank=Alternate</code>를 생성합니다.</li>
+            <li><a href="../../macos/Tests/CandyKitTests/ApplicationTests.swift#L22">ApplicationTests.swift</a>는 메뉴와 창 재개를 검증합니다. 번들 등록 목록과 열기 창 필터의 일치 여부를 검증하는 테스트는 확인되지 않았습니다.</li>
+          </ul>
+        </div>
+
+        <div class="detail-block">
+          <strong>방향</strong>
+          <p>한 모듈이 등록할 형식의 선언을 소유하고, 번들 등록과 열기 패널은 각 어댑터에서 이를 해석합니다. 실제 앱 번들과 SwiftPM 개발 경로에서 선언을 사용할 수 있는지 먼저 확인합니다.</p>
+          <figure class="comparison">
+            <figcaption>현재와 개선 방향</figcaption>
+            <svg class="diagram-svg" role="img" aria-labelledby="arch-001-diagram-title arch-001-diagram-desc" viewBox="0 0 480 330">
+              <title id="arch-001-diagram-title">열기 형식 목록의 현재와 개선 방향</title>
+              <desc id="arch-001-diagram-desc">현재는 열기 패널의 Swift 목록과 번들 빌드의 plist 목록이 분리되어 있습니다. 개선 방향은 형식 선언 모듈이 열기 패널과 Launch Services 문서 유형에 형식을 제공합니다.</desc>
+              <text class="column-title" x="111" y="28" text-anchor="middle">현재</text>
+              <text class="column-title" x="366" y="28" text-anchor="middle">개선 방향</text>
+              <rect class="node-current" x="8" y="47" width="200" height="94" rx="10"></rect>
+              <text class="label" x="108" y="85" text-anchor="middle">
+                <tspan x="108">열기 패널의</tspan>
+                <tspan x="108" dy="27">Swift 목록</tspan>
+              </text>
+              <rect class="node-current" x="8" y="168" width="200" height="94" rx="10"></rect>
+              <text class="label" x="108" y="206" text-anchor="middle">
+                <tspan x="108">번들 빌드의</tspan>
+                <tspan x="108" dy="27">plist 목록</tspan>
+              </text>
+              <path class="connector" d="M218 154 H252"></path>
+              <path class="connector" d="M252 80 V227"></path>
+              <path class="connector" d="M252 80 H278"></path>
+              <path class="connector" d="M252 227 H278"></path>
+              <rect class="node-next" x="278" y="47" width="194" height="94" rx="10"></rect>
+              <text class="label" x="375" y="80" text-anchor="middle">
+                <tspan x="375">형식 선언 모듈에서</tspan>
+                <tspan x="375" dy="25">읽는 열기 패널</tspan>
+              </text>
+              <rect class="node-next" x="278" y="180" width="194" height="94" rx="10"></rect>
+              <text class="label" x="375" y="211" text-anchor="middle">
+                <tspan x="375">같은 선언에서</tspan>
+                <tspan x="375" dy="25">Launch Services</tspan>
+                <tspan x="375" dy="25">문서 유형 등록</tspan>
+              </text>
+            </svg>
+          </figure>
+        </div>
+
+        <div class="detail-block">
+          <strong>삭제 검증과 이점</strong>
+          <p>Swift 또는 plist 목록 하나를 현재 구조에서 지우면 해당 소비자가 정보를 잃습니다. 양쪽이 한 선언을 사용하면 중복 목록과 동시 수정 규칙이 사라지고, 형식 변경과 검증을 한곳에서 다룰 수 있습니다.</p>
+        </div>
+        <div class="detail-block">
+          <strong>중복 확인</strong>
+          <p>신규. <code>d234a10</code>의 네이티브 전환, <code>fa6f5f1</code>의 형식 확대, <code>9be8ccd</code>의 SVG 등록은 구현 완료 상태입니다. 두 소비자가 하나의 선언을 쓰는 작업과 일치하는 활성·완료·보관 기록은 찾지 못했습니다.</p>
+        </div>
+        <p class="references"><a href="../TODO.md#arch-001">TODO</a> · <a href="../plans/2026-11-23-open-format-registration.md">독립 인계</a></p>
+      </section>
+
+      <section class="report-section" id="arch-002-내보내기-형식-판정과-품질-규칙-집중" aria-labelledby="arch-002-title">
+        <h2 id="arch-002-title">ARCH-002 내보내기 형식 판정과 품질 규칙 집중</h2>
+        <p class="strength"><strong>권장 강도</strong> 검토 가치 있음</p>
+        <p class="easy"><strong>쉽게 말하면</strong> 확장자가 어떤 파일 형식인지, 어떤 품질을 받을 수 있는지, 어느 인코더가 저장할지 여러 곳에서 판단합니다. 실제 저장의 형식 판정과 품질 규칙을 한 모듈에 모으면 변경 지점을 줄일 수 있습니다. 저장 창에서 보여주는 순서와 설정 기억, CLI 오류, 원본 보호는 유지합니다.</p>
+
+        <div class="detail-block">
+          <strong>문제</strong>
+          <p>확장자 별칭과 손실 품질 규칙이 Rust의 형식 판정·검증·라우팅에 흩어져 있습니다. Swift 저장 패널도 별칭, 품질 지원 여부와 기본값을 압니다. 품질 옵션 도입(<code>3881e6f</code>) 때 Rust 세 크레이트와 Swift 저장 패널·편집 세션을 함께 수정했습니다.</p>
+          <ul>
+            <li><a href="../../crates/candy-core/src/lib.rs#L466">candy-core</a>는 내장 인코더 형식, 품질 검증과 기본값을 정의합니다. <a href="../../crates/candy-macos/src/lib.rs#L64">candy-macos</a>는 확장자를 Image I/O 형식으로 해석하고 <a href="../../crates/candy-macos/src/lib.rs#L328">저장 경로</a>를 선택합니다.</li>
+            <li><a href="../../crates/candy/src/cli.rs#L236">CLI 편집</a>은 이미지를 읽기 전에 옵션을 검사합니다. <a href="../../crates/candy-ffi/src/lib.rs#L348">GUI 저장</a>은 원본을 보호한 뒤 같은 macOS 저장 모듈을 사용합니다. <a href="../../macos/Sources/CandyKit/SaveFormatView.swift#L7">Swift 저장 패널</a>은 파일명, 표시 옵션과 사용 가능 여부를 정합니다.</li>
+          </ul>
+        </div>
+
+        <div class="detail-block">
+          <strong>방향</strong>
+          <p>Rust에서 실제 출력 형식 판정과 품질 정책을 한 인터페이스 뒤에 둡니다. 구현 시 Swift와 정책을 공유할 범위는 기존 FFI와 검증 비용을 보고 정합니다. AVIF 가용성은 OS에 따라 달라지며, HEIC·AVIF 품질 100은 Image I/O에서 0.999로 처리합니다.</p>
+          <figure class="comparison">
+            <figcaption>현재와 개선 방향</figcaption>
+            <svg class="diagram-svg" role="img" aria-labelledby="arch-002-diagram-title arch-002-diagram-desc" viewBox="0 0 480 260">
+              <title id="arch-002-diagram-title">내보내기 형식과 품질 규칙의 현재와 개선 방향</title>
+              <desc id="arch-002-diagram-desc">현재는 확장자와 품질 규칙을 CLI 사전 검사, 저장 라우팅, Swift 패널이 따로 해석합니다. 개선 방향은 Rust 모듈이 형식과 품질을 해석하고 기존 CLI, Image I/O, GUI 어댑터가 각자의 저장 계약을 적용합니다.</desc>
+              <text class="column-title" x="111" y="28" text-anchor="middle">현재</text>
+              <text class="column-title" x="366" y="28" text-anchor="middle">개선 방향</text>
+              <rect class="node-current" x="8" y="48" width="200" height="172" rx="10"></rect>
+              <text class="label" x="108" y="82" text-anchor="middle">
+                <tspan x="108">확장자·품질 규칙을</tspan>
+                <tspan x="108" dy="27">CLI 사전 검사,</tspan>
+                <tspan x="108" dy="27">저장 라우팅, Swift</tspan>
+                <tspan x="108" dy="27">패널이 따로 해석</tspan>
+              </text>
+              <path class="connector" d="M218 134 H262"></path>
+              <rect class="node-next" x="278" y="48" width="194" height="172" rx="10"></rect>
+              <text class="label" x="375" y="78" text-anchor="middle">
+                <tspan x="375">Rust 모듈이 형식과</tspan>
+                <tspan x="375" dy="27">품질을 해석하고</tspan>
+                <tspan x="375" dy="27">CLI·Image I/O·</tspan>
+                <tspan x="375" dy="27">GUI 어댑터의</tspan>
+                <tspan x="375" dy="27">저장 계약 유지</tspan>
+              </text>
+            </svg>
+          </figure>
+        </div>
+
+        <div class="detail-block">
+          <strong>삭제 검증과 이점</strong>
+          <p>현재 분류 중 하나를 제거하면 해당 호출부가 별칭이나 품질 규칙을 다시 알아야 합니다. 같은 형식 결정을 재사용하면 변경과 검증의 지역성이 생깁니다. <a href="../../crates/candy-core/tests/save_options.rs">Rust 품질 테스트</a>, <a href="../../crates/candy-macos/tests/formats_and_ocr.rs#L54">macOS 인코딩 테스트</a>, <a href="../../crates/candy/tests/cli.rs#L120">CLI 통합 테스트</a>, <a href="../../macos/Tests/CandyKitTests/SaveOptionsTests.swift">Swift 저장 옵션 테스트</a>가 기존 계약을 검증합니다.</p>
+        </div>
+        <div class="detail-block">
+          <strong>중복 확인</strong>
+          <p>신규. <code>34eb25f</code>의 인코더 지원, <code>3881e6f</code>의 옵션 도입, <code>f64a5dc</code>의 최고 품질 호환 수정은 완료됐습니다. 형식·품질 규칙의 소유권을 집중하는 활성·완료·보관 기록은 찾지 못했습니다.</p>
+        </div>
+        <p class="references"><a href="../TODO.md#arch-002">TODO</a> · <a href="../plans/2026-11-23-export-format-policy.md">독립 인계</a></p>
+      </section>
+
+      <section class="report-section" aria-labelledby="next-title">
+        <h2 id="next-title">먼저 검토할 후보</h2>
+        <p><a href="#arch-001-열기-형식-목록-일원화">ARCH-001 열기 형식 목록 일원화</a>를 권장합니다. 21개가 같은 순서로 중복된 사실과 같은 변경에서 두 목록을 고친 이력이 확인됐습니다. 번들과 열기 패널을 함께 검증하면 작업의 완료 조건도 분명합니다. 두 후보 모두 설계와 구현을 시작하기 전 상태입니다.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
