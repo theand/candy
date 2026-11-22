@@ -419,7 +419,7 @@ pub fn pixel_stats(image: &RgbaImage) -> PixelStats {
 pub fn parse_background(s: &str) -> Result<[u8; 3]> {
     let hex = s.strip_prefix('#').unwrap_or(s);
     ensure!(
-        hex.len() == 6 && hex.is_ascii(),
+        hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()),
         "Use a six-digit color, such as #ffffff"
     );
     Ok([
