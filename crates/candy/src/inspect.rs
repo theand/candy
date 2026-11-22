@@ -50,7 +50,7 @@ impl Report<'_> {
             "Format",
             match m.format {
                 Some(name) => format!("{name} ({})", m.uti),
-                None => format!("{} (not editable in Candy)", m.uti),
+                None => m.uti.clone(),
             },
         ));
         let mut dimensions = format!("{} × {}", m.width, m.height);
@@ -249,10 +249,10 @@ mod tests {
     #[test]
     fn text_report_omits_unknown_fields_and_explains_undecoded_pixels() {
         let report = Report {
-            path: Path::new("scan.tiff"),
+            path: Path::new("scan.heics"),
             size: 512,
             metadata: Metadata {
-                uti: "public.tiff".to_owned(),
+                uti: "public.heics".to_owned(),
                 format: None,
                 width: 10,
                 height: 20,
@@ -266,16 +266,16 @@ mod tests {
                 dpi: None,
                 images: 2,
             },
-            pixels: Err("Supported image formats are PNG (found public.tiff)".to_owned()),
+            pixels: Err("Image I/O could not decode the image".to_owned()),
         };
         assert_eq!(
             report.text(),
-            "File        scan.tiff (512 bytes)\n\
-             Format      public.tiff (not editable in Candy)\n\
+            "File        scan.heics (512 bytes)\n\
+             Format      public.heics\n\
              Dimensions  10 × 20\n\
              Color       no alpha channel\n\
              Images      2\n\
-             Pixels      not decoded: Supported image formats are PNG (found public.tiff)\n"
+             Pixels      not decoded: Image I/O could not decode the image\n"
         );
     }
 
