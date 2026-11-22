@@ -3,14 +3,8 @@ import Testing
 
 @testable import CandyKit
 
-private var fixture: URL {
-  URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(
-      "crates/candy-macos/tests/fixtures/sample.png")
-}
-
 @Test func engineEditsAndSavesThroughCABI() throws {
-  let d = try RustDocument.open(fixture)
+  let d = try RustDocument.open(sampleImageFixture)
   #expect(try d.state().width == 1000)
   #expect(try !d.state().dirty)
   let initial = try d.render().preview.bytes
@@ -39,10 +33,10 @@ private var fixture: URL {
     #expect(try !crop.save(out).dirty)
     #expect(try RustDocument.open(out).state().height == 30)
   }
-  #expect(throws: (any Error).self) { _ = try crop.save(fixture) }
+  #expect(throws: (any Error).self) { _ = try crop.save(sampleImageFixture) }
 }
 @Test func failedEditsPreserveStateAndPreview() throws {
-  let d = try RustDocument.open(fixture)
+  let d = try RustDocument.open(sampleImageFixture)
   let before = try d.render()
   #expect(throws: (any Error).self) { try d.apply(.resize(0, 50)) }
   let after = try d.render()
@@ -67,7 +61,7 @@ private var fixture: URL {
 @Suite(.serialized) @MainActor struct SessionTests {
   private func loaded() async throws -> DocumentSession {
     let s = DocumentSession()
-    s.load(fixture)
+    s.load(sampleImageFixture)
     try await settled(s)
     #expect(s.state != nil)
     return s
@@ -98,7 +92,7 @@ private var fixture: URL {
     try await settled(s)
     #expect(s.dirty)
     let saved = await withCheckedContinuation { continuation in
-      s.save(fixture) { continuation.resume(returning: $0) }
+      s.save(sampleImageFixture) { continuation.resume(returning: $0) }
     }
     #expect(!saved && s.dirty && s.output == nil)
   }
@@ -122,7 +116,7 @@ private var fixture: URL {
     }
     #expect(again && s.saveSettings == settings)
     #expect(try Data(contentsOf: output) == firstBytes)
-    let reference = try RustDocument.open(fixture)
+    let reference = try RustDocument.open(sampleImageFixture)
     let expected = folder.appendingPathComponent("expected.jpg")
     _ = try reference.save(expected, options: SaveOptions(quality: 23))
     #expect(try Data(contentsOf: expected) == firstBytes)
@@ -133,7 +127,7 @@ private var fixture: URL {
     draft.qualities[.jpeg] = 99
     draft.webpMode = .lossless
     let failed = await withCheckedContinuation { continuation in
-      s.save(fixture, settings: draft) { continuation.resume(returning: $0) }
+      s.save(sampleImageFixture, settings: draft) { continuation.resume(returning: $0) }
     }
     #expect(!failed && s.dirty && s.output == output && s.saveSettings == settings)
     let copy = folder.appendingPathComponent("copy.webp")
@@ -340,7 +334,7 @@ extension SessionTests {
     _ = NSApplication.shared
     let editor = EditorWindow()
     defer { editor.session.invalidate() }
-    editor.session.load(fixture)
+    editor.session.load(sampleImageFixture)
     try await settled(editor.session)
     editor.session.apply(.resize(200, 132))
     try await settled(editor.session)
@@ -362,7 +356,7 @@ extension SessionTests {
     defer { editor.session.invalidate() }
     let window = try #require(editor.window)
     let initial = window.frame
-    editor.session.load(fixture)
+    editor.session.load(sampleImageFixture)
     try await settled(editor.session)
     let fitted = window.frame
     #expect(fitted != initial)
@@ -381,7 +375,7 @@ extension SessionTests {
     let editor = EditorWindow()
     defer { editor.session.invalidate() }
     let window = try #require(editor.window)
-    editor.open(fixture)
+    editor.open(sampleImageFixture)
     #expect(editor.session.busy && !window.isVisible)
     try await settled(editor.session)
     #expect(window.isVisible && editor.session.state?.width == 1000)
@@ -397,7 +391,7 @@ extension SessionTests {
   @Test func detectingProtectsRegionsButAllowsOtherTools() async throws {
     _ = NSApplication.shared
     let editor = EditorWindow()
-    editor.session.load(fixture)
+    editor.session.load(sampleImageFixture)
     try await settled(editor.session)
     editor.selectTool(.text)
     editor.session.detect()

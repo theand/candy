@@ -3,18 +3,12 @@ import Testing
 
 @testable import CandyKit
 
-private var fixture: URL {
-  URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(
-      "crates/candy-macos/tests/fixtures/sample.png")
-}
-
 private func prepare(_ root: URL, bytes: Data? = nil) throws -> CLIImport {
   let directory = root.appendingPathComponent("import-0123456789abcdef", isDirectory: true)
   try FileManager.default.createDirectory(
     at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
   let url = directory.appendingPathComponent("stdin.png")
-  try (bytes ?? Data(contentsOf: fixture)).write(to: url)
+  try (bytes ?? Data(contentsOf: sampleImageFixture)).write(to: url)
   try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
   return try #require(CLIImport.recognize(url, root: root))
 }
@@ -23,7 +17,7 @@ private func prepare(_ root: URL, bytes: Data? = nil) throws -> CLIImport {
   let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   defer { try? FileManager.default.removeItem(at: root) }
   let transfer = try prepare(root)
-  #expect(CLIImport.recognize(fixture, root: root) == nil)
+  #expect(CLIImport.recognize(sampleImageFixture, root: root) == nil)
   let directory = transfer.url.deletingLastPathComponent()
   try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
   #expect(CLIImport.recognize(transfer.url, root: root) == nil)
@@ -31,11 +25,12 @@ private func prepare(_ root: URL, bytes: Data? = nil) throws -> CLIImport {
   #expect(FileManager.default.fileExists(atPath: transfer.url.path))
   try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
   try FileManager.default.removeItem(at: transfer.url)
-  try FileManager.default.createSymbolicLink(at: transfer.url, withDestinationURL: fixture)
+  try FileManager.default.createSymbolicLink(
+    at: transfer.url, withDestinationURL: sampleImageFixture)
   #expect(CLIImport.recognize(transfer.url, root: root) == nil)
   transfer.remove()
   #expect(FileManager.default.fileExists(atPath: transfer.url.path))
-  #expect(FileManager.default.fileExists(atPath: fixture.path))
+  #expect(FileManager.default.fileExists(atPath: sampleImageFixture.path))
 }
 
 @Test func cleanupNeverRemovesUnrelatedDirectoryContents() throws {
