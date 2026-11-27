@@ -16,12 +16,9 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 work=${1:-$root/.impeccable/review/demo}
 mkdir -p "$work/raw"
 work=$(cd "$work" && pwd)
-app=$root/dist/Candy.app
+app=$root/dist/Candy-theand-fork.app
 [ -d "$app" ] || { echo "error: build $app first with scripts/build-app.sh" >&2; exit 1; }
 dry=${CANDY_DEMO_DRY_RUN:+--dry-run}
-
-# Candy instances left by an interrupted run would keep their windows in the recordings.
-trap 'pkill -f "$app/Contents/MacOS/Candy" 2>/dev/null || true' EXIT
 
 swiftc -O -swift-version 5 -o "$work/record" "$root/scripts/demo/record.swift"
 "$root/scripts/demo/render-scenes.sh" "$work/scenes"

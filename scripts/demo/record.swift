@@ -6,7 +6,7 @@
 // using the Mac. --dry-run touches neither; it checks the window, the controls and the capture.
 //
 //   swiftc -O -swift-version 5 -o /tmp/candy-record scripts/demo/record.swift
-//   /tmp/candy-record --app dist/Candy.app --image SCENE.png --targets SCENE.json --lang ko \
+//   /tmp/candy-record --app dist/Candy-theand-fork.app --image SCENE.png --targets SCENE.json --lang ko \
 //     --out SCENE.mov [--still SCENE-still.png] [--dry-run]
 //
 // Needs Screen Recording and Accessibility access for the process that runs it.
@@ -19,7 +19,7 @@ import ScreenCaptureKit
 // MARK: Arguments
 
 struct Options {
-  var app = URL(fileURLWithPath: "dist/Candy.app")
+  var app = URL(fileURLWithPath: "dist/Candy-theand-fork.app")
   var image: URL!
   var targets: URL!
   var lang = "en"
@@ -292,7 +292,10 @@ func tool(_ name: String) -> AXUIElement {
   return element
 }
 func center(_ element: AXUIElement) -> CGPoint {
-  guard let f = frame(of: element) else { fail("no frame for \(label(of: element))") }
+  guard let f = frame(of: element) else {
+    running.forceTerminate()
+    fail("no frame for \(label(of: element))")
+  }
   return CGPoint(x: f.midX, y: f.midY)
 }
 
@@ -401,6 +404,7 @@ func mosaic(_ box: [Double]) async {
   let (a, b) = padded(box, 6)
   await drag(from: a, to: b, duration: 0.7)
   guard let apply = find(in: window, role: "AXButton", label: text("Apply mosaic")) else {
+    running.forceTerminate()
     fail("no Apply mosaic button")
   }
   await click(center(apply), travel: 0.5)
