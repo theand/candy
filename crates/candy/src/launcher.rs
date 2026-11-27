@@ -102,7 +102,7 @@ fn captured_output(command: &mut Command) -> Result<()> {
         let message = String::from_utf8_lossy(&output.stderr);
         let message = message.trim();
         if message.is_empty() {
-            bail!("Cannot launch Candy.app ({})", output.status);
+            bail!("Cannot launch Candy-theand-fork.app ({})", output.status);
         }
         bail!("{message}");
     }
@@ -161,6 +161,12 @@ mod tests {
             captured_output(Command::new("/bin/sh").args(["-c", "echo 'open failed' >&2; exit 1"]))
                 .unwrap_err();
         assert_eq!(error.to_string(), "open failed");
+        let error = captured_output(Command::new("/bin/sh").args(["-c", "exit 1"])).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .starts_with("Cannot launch Candy-theand-fork.app (")
+        );
     }
     #[test]
     fn stdin_handoff_keeps_full_image_only_after_successful_launch() {
