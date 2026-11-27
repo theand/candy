@@ -5,12 +5,6 @@ import UniformTypeIdentifiers
 
 @testable import CandyKit
 
-private var fixture: URL {
-  URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(
-      "crates/candy-macos/tests/fixtures/sample.png")
-}
-
 /// Writes an opaque sRGB PNG whose pixel at (x, y) is `color(x, y)`, and returns its folder.
 private func makeImage(width: Int, height: Int, color: (Int, Int) -> PixelColor) throws -> URL {
   var bytes = [UInt8]()
@@ -241,7 +235,7 @@ extension SessionTests {
     _ = NSApplication.shared
     let editor = EditorWindow()
     defer { editor.session.invalidate() }
-    editor.session.load(fixture)
+    editor.session.load(sampleImageFixture)
     try await finished(editor.session)
     let content = try #require(editor.window?.contentView)
     content.layoutSubtreeIfNeeded()
@@ -272,7 +266,8 @@ extension SessionTests {
     #expect(!editor.validateMenuItem(copy))
 
     let pixel = PixelPoint(x: 321, y: 123)
-    let expected = try #require(try RustDocument.open(fixture).render().pixels.color(at: pixel))
+    let expected = try #require(
+      try RustDocument.open(sampleImageFixture).render().pixels.color(at: pixel))
     try mouse(.leftMouseDown, editor.canvas, at: CGPoint(x: 321.5, y: 123.5))
     try mouse(.leftMouseUp, editor.canvas, at: CGPoint(x: 321.5, y: 123.5))
     #expect(editor.canvas.pin == pixel)

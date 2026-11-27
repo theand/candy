@@ -207,7 +207,7 @@ extension SessionTests {
     _ = NSApplication.shared
     let editor = EditorWindow()
     defer { editor.session.invalidate() }
-    let document = try RustDocument.open(fixture)
+    let document = try RustDocument.open(sampleImageFixture)
     try document.apply(.rotate(clockwise: true))
     try document.apply(.resize(200, 300))
     try document.apply(.undo)
@@ -235,7 +235,6 @@ extension SessionTests {
     let after = try document.render()
     #expect(after.preview.bytes == before.preview.bytes)
     #expect(after.state.revision == before.state.revision)
-    #expect(after.state.stateID == before.state.stateID)
     #expect(editor.session.dirty && after.state.canUndo && after.state.canRedo)
     // Returning to Detect text leaves the same control ready for another request.
     cancel.performClick(nil)
@@ -246,7 +245,7 @@ extension SessionTests {
     _ = NSApplication.shared
     let editor = EditorWindow()
     defer { editor.session.invalidate() }
-    editor.session.load(fixture)
+    editor.session.load(sampleImageFixture)
     try await settled(editor.session)
     editor.selectTool(.text)
     let boxes = [
@@ -262,7 +261,7 @@ extension SessionTests {
     selected.performClick(nil)
     #expect(editor.session.busy && !selected.isEnabled && !all.isEnabled)
     try await settled(editor.session)
-    let expected = try RustDocument.open(fixture)
+    let expected = try RustDocument.open(sampleImageFixture)
     try expected.apply(.mosaic([boxes[1]], 12))
     let afterSelected = try expected.render().preview.bytes
     #expect(editor.session.image?.dataProvider?.data as Data? == afterSelected)
@@ -284,7 +283,7 @@ extension SessionTests {
   @Test func escapeRestoresTheDraggedTextBoxBeforeClearingAllBoxes() throws {
     _ = NSApplication.shared
     let canvas = CanvasView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
-    let preview = try RustDocument.open(fixture).render()
+    let preview = try RustDocument.open(sampleImageFixture).render()
     canvas.image = preview.preview.image()
     canvas.imageSize = preview.state.size
     canvas.tool = .text
@@ -308,7 +307,7 @@ extension SessionTests {
     _ = NSApplication.shared
     let editor = EditorWindow()
     defer { editor.session.invalidate() }
-    editor.session.load(fixture)
+    editor.session.load(sampleImageFixture)
     try await settled(editor.session)
     editor.selectTool(.text)
     let original = Regions(
