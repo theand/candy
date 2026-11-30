@@ -275,7 +275,8 @@ fn edit(
     };
     let options = files.save_options();
     options.validate(&candy_core::extension(&output))?;
-    let image = candy_macos::load(&files.path)?;
+    let input = if files.in_place { &output } else { &files.path };
+    let image = candy_macos::load(input)?;
     let result = candy_core::apply(&image, &operation(&image)?)?;
     candy_macos::save_with_options(&result, &output, overwrite, options)?;
     eprintln!(

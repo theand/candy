@@ -71,7 +71,7 @@ fn oversized_inputs_fail_before_replacing_output() {
 fn in_place_replaces_the_file_behind_a_symlink_atomically() {
     let temp = tempfile::tempdir().unwrap();
     let real = temp.path().join("original.png");
-    let link = temp.path().join("link.png");
+    let link = temp.path().join("link.svg");
     std::fs::copy(source(), &real).unwrap();
     std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o644)).unwrap();
     std::os::unix::fs::symlink(&real, &link).unwrap();
@@ -89,7 +89,7 @@ fn in_place_replaces_the_file_behind_a_symlink_atomically() {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert_eq!(std::fs::read_link(&link).unwrap(), real);
     assert_eq!(candy_macos::load(&real).unwrap().dimensions(), (660, 1000));
     assert_eq!(
         std::fs::metadata(&real).unwrap().permissions().mode() & 0o777,
@@ -97,7 +97,7 @@ fn in_place_replaces_the_file_behind_a_symlink_atomically() {
     );
     assert!(edit(&["rotate", "--ccw"], &real).status.success());
     assert_eq!(
-        candy_macos::load(&link).unwrap().dimensions(),
+        candy_macos::load(&real).unwrap().dimensions(),
         (1000, 660),
         "a second in-place edit does not need --force"
     );
