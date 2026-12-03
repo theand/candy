@@ -10,13 +10,13 @@
 
 ## 시작 전 확인
 
-저장소 루트와 `theand-fork`를 확인하고 기준 커밋이 현재 HEAD의 조상인지 확인합니다. `git status --short --untracked-files=all`로 기존 작업을 식별하고 겹치는 파일은 보존합니다. [AGENTS.md](../../AGENTS.md)의 C 소유권 및 저장 계약과 [README 형식 안내](../../README.md#formats-and-current-limits)를 먼저 읽습니다.
+저장소 루트와 `theand-fork`를 확인하고 리베이스 후 기준 커밋이 현재 브랜치에 포함되는지 `git merge-base --is-ancestor 9af54b4 HEAD`로 확인합니다. 이 커밋은 작성 당시의 `f814c9c`와 패치 ID가 같습니다. `git status --short --untracked-files=all`로 기존 작업을 식별하고 겹치는 파일은 보존합니다. [AGENTS.md](../../AGENTS.md)의 C 소유권 및 저장 계약과 [README 형식 안내](../../README.md#formats-and-current-limits)를 먼저 읽습니다.
 
 ## 현재 구현과 이력
 
-- [candy-core](../../crates/candy-core/src/lib.rs#L466)의 내장 인코더 선택과 `SaveOptions`가 확장자·품질을 해석합니다. [candy-macos](../../crates/candy-macos/src/lib.rs#L64)는 Image I/O 확장자를 따로 해석하고 [내보내기](../../crates/candy-macos/src/lib.rs#L328)에서 두 인코더 경로를 고릅니다.
-- [CLI](../../crates/candy/src/cli.rs#L236)는 로드 전 옵션을 검사합니다. [C 어댑터](../../crates/candy-ffi/src/lib.rs#L348)는 C 값과 원본 보호를 검증하고 저장 성공 후에만 저장 상태를 갱신합니다. [Swift 저장 화면](../../macos/Sources/CandyKit/SaveFormatView.swift#L7)의 UI 모델은 확장자 별칭과 품질 규칙을 알고 있습니다.
-- 기준에서 Rust 전체 72건 및 Swift 전체 24건이 통과했습니다. 주요 계약은 [Rust 저장 옵션](../../crates/candy-core/tests/save_options.rs), [Image I/O 재열기](../../crates/candy-macos/tests/formats_and_ocr.rs#L54), [CLI 출력 보존](../../crates/candy/tests/cli.rs#L120), [Swift 설정](../../macos/Tests/CandyKitTests/SaveOptionsTests.swift)과 [문서별 설정](../../macos/Tests/CandyKitTests/EngineTests.swift#L99)에서 검증합니다.
+- [candy-core](../../crates/candy-core/src/lib.rs#L501)의 내장 인코더 선택과 `SaveOptions`가 확장자·품질을 해석합니다. [candy-macos](../../crates/candy-macos/src/lib.rs#L135)는 Image I/O 확장자를 따로 해석하고 [내보내기](../../crates/candy-macos/src/lib.rs#L501)에서 두 인코더 경로를 고릅니다.
+- [CLI](../../crates/candy/src/cli.rs#L276)는 로드 전 옵션을 검사합니다. [C 어댑터](../../crates/candy-ffi/src/lib.rs#L341)는 C 값과 원본 보호를 검증하고 저장 성공 후에만 저장 상태를 갱신합니다. [Swift 저장 화면](../../macos/Sources/CandyKit/SaveFormatView.swift#L7)의 UI 모델은 확장자 별칭과 품질 규칙을 알고 있습니다.
+- 기준에서 Rust 전체 72건 및 Swift 전체 24건이 통과했습니다. 주요 계약은 [Rust 저장 옵션](../../crates/candy-core/tests/save_options.rs), [Image I/O 재열기](../../crates/candy-macos/tests/formats_and_ocr.rs#L85), [CLI 출력 보존](../../crates/candy/tests/cli.rs#L141), [Swift 설정](../../macos/Tests/CandyKitTests/SaveOptionsTests.swift)과 [문서별 설정](../../macos/Tests/CandyKitTests/EngineTests.swift#L99)에서 검증합니다.
 
 활성 계획, 보관 문서, 숨김 가이드, 전체 로컬 ref의 문서 이력에서 `ExportFormat`, `SaveOptions`, `SaveFormatView.swift`, `candy-macos/src/lib.rs`를 대조했습니다. 포맷 확대 `34eb25f`, 품질 옵션 `3881e6f`, Image I/O 최고 품질 보정 `f64a5dc`는 완료됐습니다. 공통 형식 판정의 소유권을 집중하는 별도 작업은 기존 기록에서 찾지 못했습니다.
 

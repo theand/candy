@@ -10,12 +10,12 @@
 
 ## 시작 전 확인
 
-저장소 루트와 `theand-fork`를 확인하고 기준 커밋이 현재 HEAD의 조상인지 확인합니다. `git status --short --untracked-files=all`로 기존 작업을 식별하고, 겹치는 변경이 있으면 작성자 작업을 보존합니다. [AGENTS.md](../../AGENTS.md)의 네이티브 검증 규칙과 [README 개발 절차](../../README.md#development)를 먼저 읽습니다.
+저장소 루트와 `theand-fork`를 확인하고 리베이스 후 기준 커밋이 현재 브랜치에 포함되는지 `git merge-base --is-ancestor 9af54b4 HEAD`로 확인합니다. 이 커밋은 작성 당시의 `f814c9c`와 패치 ID가 같습니다. `git status --short --untracked-files=all`로 기존 작업을 식별하고, 겹치는 변경이 있으면 작성자 작업을 보존합니다. [AGENTS.md](../../AGENTS.md)의 네이티브 검증 규칙과 [README 개발 절차](../../README.md#development)를 먼저 읽습니다.
 
 ## 현재 구현과 이력
 
-- [Application.swift](../../macos/Sources/CandyKit/Application.swift#L75)의 열기 패널은 Swift 목록을 `UTType`으로 변환합니다. OS가 해석할 수 없는 항목은 빠집니다.
-- [build-app.sh](../../scripts/build-app.sh#L66)는 같은 목록을 `CFBundleDocumentTypes`의 `LSItemContentTypes`에 별도로 적습니다. 디버그 번들을 파싱한 결과 21개 값과 순서가 같았습니다. [macOS 로드](../../crates/candy-macos/src/lib.rs)와 실제 열기 가능 여부는 별도 확인이 필요합니다.
+- [Application.swift](../../macos/Sources/CandyKit/Application.swift#L87)의 열기 패널은 Swift 목록을 `UTType`으로 변환합니다. OS가 해석할 수 없는 항목은 빠집니다.
+- [build-app.sh](../../scripts/build-app.sh#L70)는 같은 목록을 `CFBundleDocumentTypes`의 `LSItemContentTypes`에 별도로 적습니다. 디버그 번들을 파싱한 결과 21개 값과 순서가 같았습니다. [macOS 로드](../../crates/candy-macos/src/lib.rs)와 실제 열기 가능 여부는 별도 확인이 필요합니다.
 - [ApplicationTests.swift](../../macos/Tests/CandyKitTests/ApplicationTests.swift#L22)는 메뉴와 창 재개를 검증합니다. 형식 목록을 검증하는 단언은 현재 없고, Swift 전체 24건은 구조 점검 기준에서 통과했습니다.
 
 활성 계획, 보관 문서, 숨김 가이드, 전체 로컬 ref의 문서 이력에서 `Application.swift`, `build-app.sh`, `openableTypes`, `LSItemContentTypes`를 대조했습니다. 네이티브 전환 `d234a10`, 포맷 확대 `fa6f5f1`, SVG 등록 `9be8ccd`는 완료됐습니다. 두 소비자의 선언을 일원화하는 작업은 별도 기록이 없어 새 항목으로 등록했습니다.
