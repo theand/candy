@@ -34,7 +34,7 @@ pub const UTI: &str = "public.svg-image";
 
 /// Whether `bytes`, read from `path`, are an SVG document. The `svg` and
 /// `svgz` extensions are trusted; otherwise the text must open with an XML tag
-/// and name an `<svg` root within its first kibibyte, since Image I/O cannot
+/// and name an SVG element within its first kibibyte, since Image I/O cannot
 /// sniff SVG itself.
 pub fn is_svg(path: &Path, bytes: &[u8]) -> bool {
     match crate::extension(path).as_str() {
@@ -43,7 +43,14 @@ pub fn is_svg(path: &Path, bytes: &[u8]) -> bool {
             let head = &bytes[..bytes.len().min(1024)];
             let head = String::from_utf8_lossy(head.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(head));
             let text = head.trim_start();
-            text.starts_with('<') && text.contains("<svg")
+            text.starts_with('<')
+                && text.split('<').skip(1).any(|tag| {
+                    let name = tag
+                        .split([' ', '\t', '\r', '\n', '/', '>'])
+                        .next()
+                        .unwrap_or("");
+                    name == "svg" || name.ends_with(":svg")
+                })
         }
     }
 }
@@ -235,6 +242,10 @@ mod tests {
         assert!(is_svg(Path::new("drawing.svgz"), b"\x1f\x8b"));
         let unknown = Path::new("drawing");
         assert!(is_svg(unknown, HALF_RED.as_bytes()));
+        assert!(is_svg(
+            unknown,
+            br#"<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg"/>"#
+        ));
         assert!(is_svg(
             unknown,
             "\u{feff}\n<?xml version=\"1.0\"?>\n<svg/>".as_bytes()
