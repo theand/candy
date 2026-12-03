@@ -384,10 +384,8 @@ pub fn pixel_stats(image: &RgbaImage) -> PixelStats {
     // of a 64-megapixel image's colours could need gigabytes.
     let mut seen = vec![0_u64; 1 << 18];
     let mut sum = [0_u64; 3];
-    let mut weight = 0_u64;
-    let mut alpha = 0_u64;
+    let mut alpha_sum = 0_u64;
     for &Rgba([r, g, b, a]) in image.pixels() {
-        alpha += u64::from(a);
         match a {
             0 => {
                 stats.transparent += 1;
@@ -399,7 +397,7 @@ pub fn pixel_stats(image: &RgbaImage) -> PixelStats {
         for (total, channel) in sum.iter_mut().zip([r, g, b]) {
             *total += u64::from(channel) * u64::from(a);
         }
-        weight += u64::from(a);
+        alpha_sum += u64::from(a);
         let key = usize::from(r) << 16 | usize::from(g) << 8 | usize::from(b);
         let bit = 1 << (key % 64);
         if seen[key / 64] & bit == 0 {
@@ -407,11 +405,11 @@ pub fn pixel_stats(image: &RgbaImage) -> PixelStats {
             stats.colors += 1;
         }
     }
-    if weight > 0 {
-        stats.average = Some(sum.map(|total| ((total + weight / 2) / weight) as u8));
+    if alpha_sum > 0 {
+        stats.average = Some(sum.map(|total| ((total + alpha_sum / 2) / alpha_sum) as u8));
     }
     if stats.total() > 0 {
-        stats.mean_alpha = alpha as f64 / stats.total() as f64;
+        stats.mean_alpha = alpha_sum as f64 / stats.total() as f64;
     }
     stats
 }
