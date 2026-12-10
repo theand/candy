@@ -13,7 +13,7 @@ live in the SwiftPM package under `macos`.
 
 - Requires macOS 14+, Rust 1.100+, and Xcode 16+ with Swift 6.
   Rust 1.100.0 is pinned in `rust-toolchain.toml` (2026-11-15 user-approved fork
-  baseline; [decision and coupled files](docs/plans/2026-11-15-rust-1100-baseline.md)).
+  baseline; [decision and coupled files](docs/archive/2026-q4/2026-11-15-rust-1100-baseline.md)).
   Native decoding and OCR tests require macOS;
   initial interactive validation was on Apple Silicon, not Intel.
 - Use `cargo fmt --all --check`,
