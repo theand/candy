@@ -29,6 +29,21 @@ opt-level = "z"
 [profile.release.package.usvg]
 opt-level = "z"
 
+[profile.release.package.filtra]
+opt-level = "z"
+
+[profile.release.package.filtra_core]
+opt-level = "z"
+
+[profile.release.package.filtra_kernels]
+opt-level = "z"
+
+[profile.release.package.filtra_types]
+opt-level = "z"
+
+[profile.release.package.fearless_simd]
+opt-level = "z"
+
 [profile.release.package.tiny-skia]
 opt-level = "z"
 

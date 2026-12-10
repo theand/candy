@@ -17,7 +17,7 @@ use std::{
     borrow::Cow,
     path::Path,
     sync::{
-        Arc, OnceLock,
+        Arc, LazyLock,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
@@ -113,7 +113,12 @@ impl SvgBudget {
         }
     }
 
-    fn image(&self, bytes: &[u8], options: &usvg::Options<'_>) -> Option<usvg::ImageKind> {
+    fn image(
+        &self,
+        bytes: &[u8],
+        options: &usvg::Options,
+        resolvers: &usvg::Resolvers<'_>,
+    ) -> Option<usvg::ImageKind> {
         let data = self.checked(svg_data(bytes, self.remaining.load(Ordering::Relaxed)))?;
         let mut remaining = self.remaining.load(Ordering::Relaxed);
         loop {
@@ -133,7 +138,7 @@ impl SvgBudget {
         }
         // Preserve SVG's nested-image rules (external references are disabled),
         // while decompressing here so usvg cannot bypass the shared byte budget.
-        usvg::Tree::from_data_nested(&data, options)
+        usvg::Tree::from_data_nested(&data, options, resolvers)
             .ok()
             .map(usvg::ImageKind::SVG)
     }
@@ -144,6 +149,18 @@ fn parse_with_limit(
     resources_dir: Option<&Path>,
     limit: usize,
 ) -> Result<usvg::Tree> {
+    // Share one database across documents and nested images. The resolver
+    // does not scan system fonts until a text node asks for one.
+    static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(usvg::FontdbResolver::system);
+    parse_with_fonts(bytes, resources_dir, limit, &*FONTS)
+}
+
+fn parse_with_fonts(
+    bytes: &[u8],
+    resources_dir: Option<&Path>,
+    limit: usize,
+    fonts: &dyn usvg::FontResolver,
+) -> Result<usvg::Tree> {
     let data = svg_data(bytes, limit)?;
     let text = std::str::from_utf8(&data).context("SVG text must be UTF-8")?;
     let budget = Arc::new(SvgBudget {
@@ -152,57 +169,36 @@ fn parse_with_limit(
     });
     let data_budget = budget.clone();
     let file_budget = budget.clone();
-    let select_font = usvg::FontResolver::default_font_selector();
     let options = usvg::Options {
         resources_dir: resources_dir.map(Path::to_path_buf),
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(move |mime, bytes, options| {
+        ..usvg::Options::default()
+    };
+    let resolvers = usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: Box::new(move |mime, bytes, options, resolvers| {
                 if matches!(mime, "image/svg+xml" | "text/plain") {
-                    data_budget.image(&bytes, options)
+                    data_budget.image(&bytes, options, resolvers)
                 } else {
                     None
                 } // Raster images are intentionally skipped.
             }),
-            resolve_string: Box::new(move |href, options| {
+            resolve_string: Box::new(move |href, options, resolvers| {
                 let path = options.get_abs_path(Path::new(href));
                 if !matches!(crate::extension(&path).as_str(), "svg" | "svgz") {
                     return None;
                 }
                 let bytes = file_budget.checked(input::read_file(&path, MAX_SVG_BYTES))?;
-                file_budget.image(&bytes, options)
+                file_budget.image(&bytes, options, resolvers)
             }),
         },
-        font_resolver: usvg::FontResolver {
-            // Load on the first real text node, including namespaced text and
-            // text inside nested SVGs. Vector-only documents never scan fonts.
-            select_font: Box::new(move |font, database| {
-                if database.is_empty() {
-                    *database = system_fonts();
-                }
-                select_font(font, database)
-            }),
-            ..usvg::FontResolver::default()
-        },
-        ..usvg::Options::default()
+        font: fonts,
     };
-    let tree =
-        usvg::Tree::from_str(text, &options).map_err(|e| anyhow!("Cannot parse this SVG: {e}"))?;
+    let tree = usvg::Tree::from_str(text, &options, &resolvers)
+        .map_err(|e| anyhow!("Cannot parse this SVG: {e}"))?;
     if budget.exceeded.load(Ordering::Relaxed) {
         return Err(InputTooLarge { limit }.into());
     }
     Ok(tree)
-}
-
-/// System fonts, scanned once per process and shared between renders.
-fn system_fonts() -> Arc<usvg::fontdb::Database> {
-    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
-    FONTS
-        .get_or_init(|| {
-            let mut database = usvg::fontdb::Database::new();
-            database.load_system_fonts();
-            Arc::new(database)
-        })
-        .clone()
 }
 
 /// Integer raster size for a document of `size` CSS pixels: enlarged so the
@@ -322,9 +318,19 @@ mod tests {
             render(nested.as_bytes(), Some(dir.path())).unwrap(),
             expected
         );
-        // Comments mentioning text must not populate a vector-only tree's database.
+    }
+
+    #[test]
+    fn vector_only_svg_does_not_load_fonts() {
+        let loaded = Arc::new(AtomicBool::new(false));
+        let marker = loaded.clone();
+        let fonts = usvg::FontdbResolver::new(move || {
+            marker.store(true, Ordering::Relaxed);
+            usvg::fontdb::Database::new()
+        });
         let vector = HALF_RED.replace("<rect", "<!-- <text --> <rect");
-        assert!(parse(vector.as_bytes(), None).unwrap().fontdb().is_empty());
+        parse_with_fonts(vector.as_bytes(), None, MAX_SVG_BYTES, &fonts).unwrap();
+        assert!(!loaded.load(Ordering::Relaxed));
     }
 
     #[test]
