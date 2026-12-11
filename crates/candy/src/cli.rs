@@ -254,31 +254,32 @@ fn edit(
     files: Files,
     operation: impl FnOnce(&image::RgbaImage) -> Result<Operation>,
 ) -> Result<()> {
-    let (output, overwrite) = match files.output.clone() {
+    let resolved_input;
+    let (input, output, overwrite) = match files.output.as_deref() {
         Some(output) => {
-            candy_core::protect_original(&files.path, &output)?;
+            candy_core::protect_original(&files.path, output)?;
             ensure!(
                 files.force || !output.exists(),
                 "Output already exists; use --force to replace it"
             );
-            (output, files.force)
+            (files.path.as_path(), output, files.force)
         }
         // Resolve aliases so a symlink keeps pointing at the edited file
         // instead of being replaced by a regular file.
-        None => (
-            files
+        None => {
+            resolved_input = files
                 .path
                 .canonicalize()
-                .context("Cannot resolve the image to edit in place")?,
-            true,
-        ),
+                .context("Cannot resolve the image to edit in place")?;
+            let path = resolved_input.as_path();
+            (path, path, true)
+        }
     };
     let options = files.save_options();
-    options.validate(&candy_core::extension(&output))?;
-    let input = if files.in_place { &output } else { &files.path };
+    options.validate(&candy_core::extension(output))?;
     let image = candy_macos::load(input)?;
     let result = candy_core::apply(&image, &operation(&image)?)?;
-    candy_macos::save_with_options(&result, &output, overwrite, options)?;
+    candy_macos::save_with_options(&result, output, overwrite, options)?;
     eprintln!(
         "Saved {} ({} × {})",
         files.output.as_deref().unwrap_or(&files.path).display(),
