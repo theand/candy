@@ -54,8 +54,8 @@
           780
         ],
         "minimumWindowSize": [
-          760,
-          520
+          560,
+          320
         ],
         "tabbingMode": "automatic",
         "tabbingIdentifier": "me.told.candy.app.image",
@@ -66,8 +66,8 @@
         "documentTabs": "Native NSWindow tabs",
         "fitTotalAllowance": 40,
         "saveFormatAccessoryFrame": [
-          300,
-          38
+          380,
+          110
         ]
       },
       "semanticColors": {
@@ -110,7 +110,7 @@
           "PNG",
           "JPEG",
           "HEIC",
-          "WebP (lossless)",
+          "WebP (lossless or lossy)",
           "AVIF (when macOS can encode it)",
           "TIFF",
           "GIF",
@@ -125,7 +125,7 @@
         {
           "name": "Tool selector",
           "class": "NSSegmentedControl",
-          "behavior": "Text labels, single selection, centered in unified NSToolbar"
+          "behavior": "Icons with tooltips, single selection, centered in unified NSToolbar"
         },
         {
           "name": "Document tabs",

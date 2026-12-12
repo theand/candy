@@ -6,8 +6,8 @@
 // require serialized access; independent documents/images can run concurrently.
 // Input strings are NUL-terminated filesystem paths, borrowed for the call.
 // Arrays are borrowed, correctly aligned, and valid for count elements. NULL is
-// allowed only for an empty array. Errors are owned strings, freed with error_free.
-// Every fallible call initializes *error; a NULL error means success.
+// allowed only for an empty array. Free owned error strings with candy_error_free.
+// Pass NULL for error to omit diagnostics. Otherwise *error is NULL on success.
 // Returned preview/region buffers live until their enclosing result is freed.
 // Functions do no UI work. Call decode/render/OCR/save off the main thread.
 // candy_image_bounds and candy_image_pixels only read an immutable image, in

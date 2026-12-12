@@ -79,7 +79,7 @@ Warm coral changes with system appearance. `accent-light` and `accent-dark` are 
 
 ### Neutral
 
-The checker pairs indicate transparency inside the visible image area; their tokens record the white-component values passed to `NSColor(white:alpha:)`. `handle-fill` fills square region handles. The surrounding canvas uses `NSColor.underPageBackgroundColor`. Status text and the supported-format line use `secondaryLabelColor`; errors use `systemRed`. Standard surfaces, control text, disabled states, and separators remain system-defined. Do not convert these semantic colors into a fixed light/dark palette.
+The checker pairs indicate transparency inside the visible image area; their tokens record the white-component values passed to `NSColor(white:alpha:)`. `handle-fill` fills square region handles. The surrounding canvas uses `NSColor.underPageBackgroundColor`. Status text and the eyedropper hint use `secondaryLabelColor`. Errors use `systemRed`. Standard surfaces, control text, disabled states, and separators remain system-defined. Do not convert these semantic colors into a fixed light/dark palette.
 
 Highlight color defaults to `systemYellow` at 0.4 opacity and the flattening background defaults to white. These are editable image-operation defaults, not an interface accent scheme.
 
@@ -93,7 +93,7 @@ The initial content rectangle is (1120 × 780 pt), before the native titlebar an
 
 Below the toolbar, a fixed-height contextual strip uses a horizontal `NSStackView` inside an `NSScrollView`. It scrolls horizontally when needed and autohides its scroller; controls do not wrap. The canvas fills the remaining area above a native separator and fixed-height status strip. The frontmatter records actual strip heights, insets, gaps, and control widths. There are no custom breakpoints. The empty state is a centered vertical stack containing one instruction line and the Open image action, nothing else.
 
-Fit centers the image with (40 pt) total allowance per axis and never scales above one image pixel per backing pixel. Actual Size is exactly one image pixel per backing pixel, including on Retina displays. Manual zoom ranges from (1%–1600%). Scrolling and trackpad magnification zoom around the pointer; Space-drag pans. A preview is capped at 4096 pixels per side, while coordinates, editing, and exports use the full-resolution oriented image.
+Fit centers the image with (40 pt) total allowance per axis and never scales above one image pixel per backing pixel. Actual Size is exactly one image pixel per backing pixel, including on Retina displays. Manual zoom ranges from (1%–1600%). Scrolling and trackpad magnification zoom around the pointer. Space-drag pans. Escape during a pan restores its starting position. A preview is capped at 4096 pixels per side, while coordinates, editing, and exports use the full-resolution oriented image.
 
 ## Elevation & Depth
 
@@ -125,9 +125,9 @@ Active regions have a (2 pt) coral outline and square white corner handles; inac
 
 ### Eyedropper loupe
 
-While Eyedropper is active and the pointer is over the image in the key window, a square loupe sits (18 pt) below and to the right of the pointer, moves to the opposite side where it would leave the canvas, and never covers the pixel it magnifies. It shows the 11 × 11 full-resolution pixels around the target in (12 pt) cells with faint cell lines; translucent pixels sit on the transparency checker in (6 pt) cells, and cells outside the image use the canvas background. The center cell has the pin marker: a (2 pt) coral outline inside a (1 pt) white one, drawn outside the cell so the pixel stays uncovered. A (40 pt) caption on `windowBackgroundColor` gives the hex value in `labelColor` above the decimal value in `secondaryLabelColor`. A white line inside a 60% black line frames the loupe against any image.
+While Eyedropper is active and the pointer is over the image in the key window, the loupe sits (18 pt) below and to the right of the pointer. It flips sides at the canvas edges and clamps to the available space. Its square grid shows 11 × 11 full-resolution pixels around the target in (12 pt) cells with faint cell lines. Translucent pixels sit on the transparency checker in (6 pt) cells, and cells outside the image use the canvas background. The center cell has the pin marker: a (2 pt) coral outline inside a (1 pt) white one, drawn outside the cell so the pixel stays uncovered. A (40 pt) caption on `windowBackgroundColor` gives the hex value in `labelColor` above the decimal value in `secondaryLabelColor`. A white line inside a 60% black line frames the loupe against any image.
 
-A click pins the pixel under the pointer, and dragging moves the pin. The pinned pixel carries the same marker on the canvas, at least (9 pt) across. Arrow keys move the pin by one pixel, or ten with Shift, and turn the loupe to the pin until the pointer moves again. Escape clears the pin before the selection. The pin survives a change of tool and is cleared when the image changes. Hex is lowercase `#rrggbb` and decimal is `r, g, b`; a pixel that is not opaque adds alpha to both.
+A click pins the pixel under the pointer, and dragging moves the pin. The pinned pixel carries the same marker on the canvas, at least (9 pt) across. Arrow keys move the pin by one pixel, or ten with Shift, and turn the loupe to the pin until the pointer moves again. Escape clears the pin before the selection. The loupe hides when the pointer leaves the canvas or the window stops being key. The pin survives a change of tool and is cleared when the image changes. Hex is lowercase `#rrggbb` and decimal is `r, g, b`; a pixel that is not opaque adds alpha to both.
 
 ### Status and native sheets
 

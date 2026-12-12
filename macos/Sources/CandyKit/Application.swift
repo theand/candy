@@ -81,7 +81,7 @@ public final class CandyApplication: NSObject, NSApplicationDelegate, NSMenuItem
     panel.allowedContentTypes = CandyApplication.openableTypes
     panel.begin { [weak self] result in if result == .OK { self?.open(panel.urls) } }
   }
-  /// Everything Candy opens: whatever Image I/O decodes. Identifiers the
+  /// Open-panel types include Image I/O formats and SVG via resvg. Identifiers the
   /// running macOS does not know, such as JPEG XL before macOS 26, drop out.
   /// Keep in step with LSItemContentTypes in scripts/build-app.sh.
   static let openableTypes: [UTType] = [
