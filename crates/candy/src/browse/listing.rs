@@ -1,3 +1,4 @@
+use crate::display_text;
 use anyhow::{Context, Result, ensure};
 use ratatui::text::Line;
 use std::{
@@ -201,13 +202,6 @@ fn visible_image(path: &Path) -> bool {
     path.file_name()
         .is_some_and(|name| !name.as_encoded_bytes().starts_with(b"."))
         && is_image(path)
-}
-
-// Filenames and diagnostics are terminal text. Preserve the original path for I/O.
-pub(super) fn display_text(text: &str) -> String {
-    text.chars()
-        .map(|c| if c.is_control() { '\u{fffd}' } else { c })
-        .collect()
 }
 
 fn digit_run(bytes: &[u8]) -> (&[u8], &[u8]) {
