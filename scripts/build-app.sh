@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-candy_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+candy_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$candy_root"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 candy_version=$(cargo pkgid -p candy)
