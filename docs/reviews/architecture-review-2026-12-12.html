@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candy 구조 점검</title>
+<style>
+:root{color-scheme:light;--paper:#f2eee4;--sheet:#fffdf8;--ink:#1b2924;--muted:#42534c;--green:#155743;--green-pale:#e7f0e9;--blue:#174f60;--blue-pale:#e8f0f1;--amber:#704c06;--amber-pale:#f4ead3;--rule:#58665e;--shadow:rgba(27,41,36,.08)}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Hiragino Sans",sans-serif;font-size:16px;line-height:1.68}
+body{margin:0;padding:24px 0 48px}
+.sheet{width:min(calc(100% - 24px),1120px);margin:0 auto;padding:clamp(20px,5vw,64px);background:var(--sheet);border:1px solid var(--rule);box-shadow:0 18px 52px var(--shadow)}
+:where(h1,h2,h3,h4,[role=heading],.report-title,.section-title,.card-title){word-break:keep-all;overflow-wrap:break-word;text-wrap:balance}
+h1,h2,p{margin-top:0;word-break:keep-all;overflow-wrap:break-word}
+.lead{text-wrap:pretty}
+h1{margin-bottom:18px;font-family:ui-serif,"AppleMyungjo","Hiragino Mincho ProN",serif;font-size:clamp(30px,5vw,48px);font-weight:650;line-height:1.18;letter-spacing:-.035em}
+h2{font-family:ui-serif,"AppleMyungjo","Hiragino Mincho ProN",serif;font-size:clamp(22px,3vw,30px);font-weight:650;line-height:1.28;letter-spacing:-.02em}
+.report-head{padding-bottom:26px;border-bottom:2px solid var(--ink)}
+.meta,.baseline{margin:0;color:var(--muted);font-size:13px;line-height:1.7}
+.baseline{margin-top:10px}
+.meta code,.baseline code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.94em}
+.long-token{overflow-wrap:anywhere;word-break:normal}
+.lead{margin:30px 0 18px;padding:20px 22px;border-left:4px solid var(--green);background:var(--green-pale);font-family:ui-serif,"AppleMyungjo","Hiragino Mincho ProN",serif;font-size:19px;line-height:1.6}
+.context{margin:0 0 34px;color:var(--muted)}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--green)}
+.review-card{margin:28px 0;padding:26px 28px 30px;border:1px solid var(--rule);background:#fffefa}
+.review-card>h2{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.rating{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;color:var(--muted)}
+.badge{display:inline-block;padding:3px 10px;border:1px solid var(--green);border-radius:99px;background:var(--green-pale);color:var(--green);font-size:13px;font-weight:700;line-height:1.45}
+.badge.explore{border-color:var(--amber);background:var(--amber-pale);color:var(--amber)}
+.explanation{margin:0 0 14px;padding:14px 16px;border-left:3px solid var(--blue);background:var(--blue-pale)}
+.review-card>p:not(.rating):not(.explanation){margin-bottom:16px}
+.table-scroll{width:100%;margin:20px 0 14px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px;line-height:1.55}
+th,td{width:50%;padding:12px 14px;border:1px solid var(--rule);text-align:left;vertical-align:top;word-break:keep-all;overflow-wrap:break-word}
+th{background:#e9e6dd;color:var(--ink);font-weight:750}
+td:first-child{background:#f8f5ee}
+td:last-child{background:#f2f6f1}
+.flow-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 22px}
+.flow-panel{margin:0;min-width:0;padding:12px;border:1px solid var(--rule);background:#faf8f2}
+.flow-panel figcaption{margin-bottom:8px;color:var(--muted);font-size:13px;font-weight:750;letter-spacing:.04em}
+.flow-panel svg{display:block;width:100%;height:auto;overflow:visible}
+.flow-panel svg text{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Hiragino Sans",sans-serif}
+.flow-panel svg .node{fill:#fffdf8;stroke:#294239;stroke-width:2}
+.flow-panel svg .node-green{fill:#e7f0e9;stroke:#155743;stroke-width:2}
+.flow-panel svg .node-amber{fill:#f4ead3;stroke:#704c06;stroke-width:2}
+.flow-panel svg .label{fill:#1b2924;font-size:15px;font-weight:650}
+.flow-panel svg .small{fill:#42534c;font-size:12px;font-weight:600}
+.flow-panel svg .edge{fill:none;stroke:#294239;stroke-width:2.2;marker-end:url(#arrow)}
+.notes{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--rule)}
+.notes p{margin:0 0 12px}
+.notes p:last-child{margin-bottom:0}
+.closing{margin-top:34px;padding:22px 24px;border-top:3px solid var(--green);background:#f8f5ed}
+.closing h2{margin-bottom:12px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+@media(max-width:700px){body{padding:12px 0 24px}.sheet{width:calc(100% - 16px);padding:20px 16px}.review-card{margin:18px 0;padding:20px 14px 22px}.lead{padding:16px;font-size:17px}.flow-pair{grid-template-columns:minmax(0,1fr);gap:8px}.flow-panel{padding:10px}.table-scroll{margin:16px 0 10px}table{font-size:14px}th,td{padding:10px 8px}}
+@media(max-width:360px){.sheet{width:calc(100% - 12px);padding:18px 12px}.review-card{padding:18px 10px}.flow-panel{padding:8px}th,td{padding:9px 6px;font-size:13px}}
+@media print{@page{size:A4;margin:14mm}html,body{background:#fff}.sheet{width:auto;margin:0;padding:0;border:0;box-shadow:none}.report-head{padding-bottom:18px}.review-card,.closing{break-inside:avoid;box-shadow:none}.review-card{margin:18px 0;padding:18px 20px}.flow-pair{gap:8px}.flow-panel{padding:8px}a{color:var(--blue)}}
+</style>
+</head>
+<body>
+<main class="sheet">
+<header class="report-head">
+<h1>Candy 구조 점검</h1>
+<p class="meta">작성: 2026-12-12 23:52 KST · 갱신: 2026-12-12 23:52 KST · 분석: Codex (GPT-6) · HTML 변환: Codex (gpt-6-luna)</p>
+<p class="baseline">기준: <code>theand-fork</code> · <code class="long-token">fce8a26216971ae5434dfc3367481e47d475fb6e</code></p>
+</header>
+<p class="lead"><strong>쉽게 말하면</strong> 같은 썸네일도 바로 보낼 때와 tmux가 파일을 읽은 뒤에 표시할 때 상태를 따로 바꾼다. 전송 방식은 유지하면서 어느 결과를 화면에 남길지 한곳에서 판단하는 작업을 먼저 권한다.</p>
+<p class="context">최근 70개 커밋에서 <a href="../../crates/candy/src/browse/mod.rs">브라우저 이벤트 루프</a>는 11번, 화면과 탐색 상태 파일은 각각 9번 바뀌었다. 이 경로와 기존 열기·저장 후보를 검토했다. 활성 <a href="../TODO.md">TODO</a>, 계획, 이전 리뷰, 보관 기록, 숨김 가이드와 로컬 전체 ref의 문서 이력에서 책임과 경로를 대조했다. 별도 용어집과 ADR은 찾지 못했다.</p>
+<section class="review-card">
+<h2>1. ARCH-003 썸네일 상태 전환 일원화</h2>
+<p class="rating"><strong>권장 강도</strong> <span class="badge">높음 (Strong)</span></p>
+<p class="explanation"><strong>쉽게 말하면</strong> 지금은 즉시 전송과 파일 전송이 각각 썸네일의 성공과 실패를 기록한다. 썸네일 모듈이 이 판정을 맡으면 이전 폴더의 늦은 결과를 버리는 규칙도 함께 확인할 수 있다. 터미널이 파일을 읽기 전까지는 계속 대기해야 한다.</p>
+<p><a href="../../crates/candy/src/browse/grid.rs#L133">격자</a>가 보존 범위를 계산하지만 <a href="../../crates/candy/src/browse/mod.rs#L166">화면 갱신</a>이 전송 중 상태를 직접 검사하고, <a href="../../crates/candy/src/browse/mod.rs#L257">즉시 처리</a>와 <a href="../../crates/candy/src/browse/mod.rs#L311">파일 완료</a>가 각각 상태 표를 쓴다. <a href="../../crates/candy/src/browse/view.rs#L788">표시 테스트</a>는 완성된 상태를 직접 넣는다.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">현재</th><th scope="col">개선 방향</th></tr></thead><tbody><tr><td>즉시 전송과 파일 완료가 상태를 각각 기록</td><td>썸네일 모듈이 유효성과 결과 반영을 담당</td></tr><tr><td>이벤트 루프가 전송 중 상태를 해석</td><td>전송 어댑터는 실제 완료 시점을 알림</td></tr></tbody></table></div>
+<div class="flow-pair">
+<figure class="flow-panel"><figcaption>현재</figcaption><svg viewBox="0 0 380 144" role="img" aria-label="즉시 처리와 파일 완료가 각각 상태 표에 기록되는 흐름">
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#294239"/></marker></defs>
+<rect class="node" x="8" y="17" width="132" height="42" rx="8"/><text class="label" x="74" y="43" text-anchor="middle">즉시 처리</text><path class="edge" d="M144 38H232"/><rect class="node-amber" x="238" y="17" width="134" height="42" rx="8"/><text class="label" x="305" y="43" text-anchor="middle">상태 표에 기록</text>
+<rect class="node" x="8" y="84" width="132" height="42" rx="8"/><text class="label" x="74" y="110" text-anchor="middle">파일 완료</text><path class="edge" d="M144 105H232"/><rect class="node-amber" x="238" y="84" width="134" height="42" rx="8"/><text class="label" x="305" y="110" text-anchor="middle">상태 표에 기록</text>
+</svg></figure>
+<figure class="flow-panel"><figcaption>개선 방향</figcaption><svg viewBox="0 0 380 144" role="img" aria-label="전송 어댑터가 실제 완료를 알리고 썸네일 모듈이 결과를 반영하는 흐름">
+<rect class="node" x="7" y="17" width="110" height="42" rx="8"/><text class="label" x="62" y="43" text-anchor="middle">즉시 처리</text><rect class="node" x="7" y="84" width="110" height="42" rx="8"/><text class="label" x="62" y="110" text-anchor="middle">파일 완료</text>
+<path class="edge" d="M121 38L148 60"/><path class="edge" d="M121 105L148 83"/><rect class="node-green" x="154" y="48" width="104" height="52" rx="8"/><text class="label" x="206" y="69" text-anchor="middle"><tspan x="206">전송 어댑터</tspan><tspan x="206" dy="17" class="small">완료 시점 알림</tspan></text><path class="edge" d="M262 74H276"/><rect class="node-green" x="282" y="42" width="91" height="64" rx="8"/><text class="label" x="327" y="66" text-anchor="middle"><tspan x="327">썸네일</tspan><tspan x="327" dy="17">모듈</tspan><tspan x="327" dy="16" class="small">결과 반영</tspan></text>
+</svg></figure>
+</div>
+<div class="notes"><p><strong>삭제 검증</strong> 상태 표에 직접 쓰는 두 곳만 지우면 결과가 화면에 도달하지 않는다. 두 경로의 공통 판정을 모으면 같은 인터페이스에서 오래된 결과, 대기, 완료, 실패를 검증할 수 있다. 디코더의 요청 확인, 메인 스레드의 전송, 화면 교체 후 ID 해제는 각자 유지한다.</p>
+<p><strong>중복 판정</strong> 신규. <code>77af511</code>은 중복 요청, <code>d64df72</code>는 로딩 표시, <a href="project-audit-2026-12-12.md">최근 감사</a>의 <code>4354977</code>은 뷰어 ID 확보를 다뤘다. 상태를 기록하는 두 경로는 남아 있다.</p>
+<p><a href="../TODO.md#arch-003">작업 목록</a> · <a href="../plans/2026-12-12-thumbnail-state.md">새 인계</a></p></div>
+</section>
+<section class="review-card">
+<h2>2. ARCH-001 열기 형식 목록 일원화</h2>
+<p class="rating"><strong>권장 강도</strong> <span class="badge explore">검토 가치 있음 (Worth exploring)</span></p>
+<p class="explanation"><strong>쉽게 말하면</strong> Finder와 열기 창이 같은 목록을 따로 갖고 있다. 형식 선언은 한곳에서 관리하고, 현재 macOS가 알아보는 항목만 열기 창에 표시하는 동작은 유지한다.</p>
+<p><a href="../../macos/Sources/CandyKit/Application.swift#L87">Swift 선언</a>과 <a href="../../scripts/build-app.sh#L70">번들 생성 스크립트</a>를 추출해 대조했다. 필터를 적용하기 전 식별자 21개 중 21개의 값과 순서가 일치했다. 현재 불일치로 인한 장애는 확인되지 않았다.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">현재</th><th scope="col">개선 방향</th></tr></thead><tbody><tr><td>열기 창과 번들에 목록 두 벌</td><td>형식 선언 모듈 하나를 두 어댑터가 사용</td></tr></tbody></table></div>
+<div class="flow-pair">
+<figure class="flow-panel"><figcaption>현재</figcaption><svg viewBox="0 0 380 144" role="img" aria-label="Swift 선언과 번들 생성 스크립트가 열기 창과 번들 목록을 각각 정하는 흐름">
+<rect class="node" x="8" y="17" width="145" height="42" rx="8"/><text class="label" x="80" y="43" text-anchor="middle">Swift 선언</text><path class="edge" d="M157 38H232"/><rect class="node-amber" x="238" y="17" width="134" height="42" rx="8"/><text class="label" x="305" y="43" text-anchor="middle">열기 창 목록</text>
+<rect class="node" x="8" y="84" width="145" height="42" rx="8"/><text class="label" x="80" y="110" text-anchor="middle">번들 생성 스크립트</text><path class="edge" d="M157 105H232"/><rect class="node-amber" x="238" y="84" width="134" height="42" rx="8"/><text class="label" x="305" y="110" text-anchor="middle">번들 목록</text>
+</svg></figure>
+<figure class="flow-panel"><figcaption>개선 방향</figcaption><svg viewBox="0 0 380 144" role="img" aria-label="형식 선언 모듈을 열기 창과 번들 어댑터가 함께 사용하는 흐름">
+<rect class="node-green" x="7" y="51" width="145" height="42" rx="8"/><text class="label" x="79" y="77" text-anchor="middle">형식 선언 모듈</text><path class="edge" d="M156 72L219 38"/><path class="edge" d="M156 72L219 106"/><rect class="node" x="226" y="17" width="146" height="42" rx="8"/><text class="label" x="299" y="43" text-anchor="middle">열기 창 어댑터</text><rect class="node" x="226" y="84" width="146" height="42" rx="8"/><text class="label" x="299" y="110" text-anchor="middle">번들 어댑터</text>
+</svg></figure>
+</div>
+<div class="notes"><p><strong>삭제 검증</strong> 목록 하나를 바로 지우면 한쪽의 등록 정보가 사라진다. 선언을 공유하면 한 번의 변경으로 두 소비자를 검증할 수 있다. Finder의 Editor 및 Alternate 역할과 번들 없이 실행하는 개발 경로를 함께 살펴야 한다.</p>
+<p><strong>중복 판정</strong> <a href="architecture-review-2026-11-23.md">기존 점검</a>의 미착수 후보와 같다. <a href="../TODO.md#arch-001">작업 목록</a>과 <a href="../plans/2026-11-23-open-format-registration.md">인계</a>를 재사용한다.</p></div>
+</section>
+<section class="review-card">
+<h2>3. ARCH-002 내보내기 형식 판정과 품질 규칙 집중</h2>
+<p class="rating"><strong>권장 강도</strong> <span class="badge explore">검토 가치 있음 (Worth exploring)</span></p>
+<p class="explanation"><strong>쉽게 말하면</strong> 어떤 확장자에 어떤 품질을 쓸 수 있는지 편집기와 저장 코드가 각각 안다. Rust 모듈이 인코딩 규칙을 모아 관리해도 CLI의 조기 오류와 저장 창의 설정 기억은 그대로 유지해야 한다.</p>
+<p><a href="../../crates/candy/src/cli.rs#L279">CLI</a>는 로드 전에 검사한다. <a href="../../crates/candy-core/src/lib.rs#L499">코어</a>와 <a href="../../crates/candy-macos/src/lib.rs#L501">Image I/O</a>는 형식과 인코더를 고르고 <a href="../../macos/Sources/CandyKit/SaveFormatView.swift#L7">Swift</a>는 별칭과 품질 표시를 결정한다.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">현재</th><th scope="col">개선 방향</th></tr></thead><tbody><tr><td>형식과 품질을 여러 위치에서 해석</td><td>Rust 모듈에서 공통 규칙을 판정하고 각 어댑터에서 적용</td></tr></tbody></table></div>
+<div class="flow-pair">
+<figure class="flow-panel"><figcaption>현재</figcaption><svg viewBox="0 0 380 170" role="img" aria-label="CLI, 코어와 Image I/O, Swift가 각자 형식과 품질을 해석하는 흐름">
+<rect class="node" x="8" y="12" width="145" height="42" rx="8"/><text class="label" x="80" y="38" text-anchor="middle">CLI</text><path class="edge" d="M157 33H232"/><rect class="node-amber" x="238" y="12" width="134" height="42" rx="8"/><text class="label" x="305" y="38" text-anchor="middle">형식 검사</text>
+<rect class="node" x="8" y="64" width="145" height="42" rx="8"/><text class="label" x="80" y="90" text-anchor="middle">코어 · Image I/O</text><path class="edge" d="M157 85H232"/><rect class="node-amber" x="238" y="64" width="134" height="42" rx="8"/><text class="label" x="305" y="90" text-anchor="middle">인코더 선택</text>
+<rect class="node" x="8" y="116" width="145" height="42" rx="8"/><text class="label" x="80" y="142" text-anchor="middle">Swift</text><path class="edge" d="M157 137H232"/><rect class="node-amber" x="238" y="116" width="134" height="42" rx="8"/><text class="label" x="305" y="142" text-anchor="middle">별칭·품질 표시</text>
+</svg></figure>
+<figure class="flow-panel"><figcaption>개선 방향</figcaption><svg viewBox="0 0 380 170" role="img" aria-label="Rust 공통 규칙을 각 어댑터가 적용하며 Swift 공유 범위는 미정인 흐름">
+<rect class="node-green" x="7" y="57" width="112" height="48" rx="8"/><text class="label" x="63" y="86" text-anchor="middle">Rust 공통 규칙</text><path class="edge" d="M123 81H151"/><rect class="node-green" x="157" y="57" width="90" height="48" rx="8"/><text class="label" x="202" y="86" text-anchor="middle">각 어댑터</text><path class="edge" d="M251 81H269"/><rect class="node" x="275" y="48" width="98" height="66" rx="8"/><text class="label" x="324" y="73" text-anchor="middle"><tspan x="324">CLI · 코어</tspan><tspan x="324" dy="18">Image I/O</tspan></text><rect x="157" y="129" width="216" height="30" rx="7" fill="#f4ead3" stroke="#704c06" stroke-width="2" stroke-dasharray="5 4"/><text class="small" x="265" y="149" text-anchor="middle">Swift 공유 범위 미정</text>
+</svg></figure>
+</div>
+<div class="notes"><p><strong>삭제 검증</strong> 저장 직전 검사를 없애면 CLI를 거치지 않는 호출자의 보호가 사라진다. 검사는 유지하고 판정 근거를 공유하면 각 경로에서 같은 기본값을 검증할 수 있다. OS별 인코더 지원, HEIC·AVIF 최고 품질 보정, 원본 보호와 UI 순서는 유지한다. Swift와 공유할 범위는 미정이다.</p>
+<p><strong>중복 판정</strong> 기존의 형식·품질 후보와 같다. <a href="../TODO.md#arch-002">작업 목록</a>과 <a href="../plans/2026-11-23-export-format-policy.md">인계</a>를 재사용한다. 확장자가 다른 원본의 덮어쓰기 정책 변경은 제외한다.</p></div>
+</section>
+<section class="closing"><h2>먼저 검토할 후보</h2><p>썸네일 상태 전환을 권한다. 최근 로딩 표시와 요청 처리 변경이 같은 파일들을 함께 건드렸다. 두 전송 방식에서 같은 결과를 보여 주는지 비교할 수 있어 완료 조건도 분명하다. 세 후보 모두 인터페이스 설계와 구현은 시작하지 않았다.</p></section>
+</main>
+</body>
+</html>
