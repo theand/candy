@@ -156,11 +156,16 @@ impl App {
         start.min(self.listing.entries.len())..end.min(self.listing.entries.len())
     }
 
-    /// Tiles whose thumbnails stay loaded: the screen and a page either side.
+    /// Keep up to a page either side, leaving IDs for a preview and its replacement.
     pub fn kept_tiles(&self) -> Range<usize> {
         let visible = self.visible_tiles();
-        let page = self.grid().page();
-        visible.start.saturating_sub(page)..(visible.end + page).min(self.listing.entries.len())
+        let budget = crate::terminal::ImageIds::CAPACITY - 2;
+        if !self.in_grid() && visible.len() > budget {
+            return visible.start..visible.start + budget;
+        }
+        let spare = budget.saturating_sub(visible.len());
+        let margin = self.grid().page().min(spare / 2);
+        visible.start.saturating_sub(margin)..(visible.end + margin).min(self.listing.entries.len())
     }
 
     fn scroll(&mut self) {
@@ -630,6 +635,33 @@ mod tests {
         up.directory = "/images".into();
         app.update(Action::Entered(up));
         assert_eq!(app.entry().unwrap().name, "cups/");
+    }
+
+    #[test]
+    fn a_large_grid_leaves_ids_for_the_viewer_and_its_replacement() {
+        let names: Vec<String> = (0..400).map(|i| format!("{i}.png")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        for (columns, tiles) in [(200, 80), (600, 240)] {
+            let mut app = sample_app(&names);
+            app.selected = 177;
+            app.update(Action::Resize(Screen {
+                columns,
+                rows: 100,
+                ..Screen::default()
+            }));
+            app.update(Action::ToggleGrid);
+            let kept = app.kept_tiles();
+            assert_eq!(app.visible_tiles().len(), tiles);
+            assert!(app.visible_tiles().all(|index| kept.contains(&index)));
+            app.update(Action::Activate);
+            assert!(app.in_viewer());
+            let mut ids = crate::terminal::ImageIds::new();
+            for _ in app.kept_tiles() {
+                ids.next().unwrap();
+            }
+            assert!(ids.next().is_some(), "the viewer needs an image ID");
+            assert!(ids.next().is_some(), "the previous image is still live");
+        }
     }
 
     #[test]

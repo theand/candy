@@ -396,6 +396,8 @@ pub(crate) struct ImageIds {
 }
 
 impl ImageIds {
+    pub(crate) const CAPACITY: usize = 240;
+
     pub(crate) fn new() -> Self {
         let id = image_id();
         Self {
@@ -408,7 +410,7 @@ impl ImageIds {
 
     /// None once every ID is live.
     pub(crate) fn next(&mut self) -> Option<u32> {
-        for _ in 0..240 {
+        for _ in 0..Self::CAPACITY {
             let low = self.cursor;
             self.cursor = if low == 255 { 16 } else { low + 1 };
             if !self.used[usize::from(low)] {
