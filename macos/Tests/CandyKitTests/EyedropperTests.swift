@@ -100,7 +100,7 @@ extension SessionTests {
     }
     Issue.record("Document operation did not finish")
   }
-  private func mouse(_ type: NSEvent.EventType, _ canvas: CanvasView, at pixel: CGPoint) throws {
+  func mouse(_ type: NSEvent.EventType, _ canvas: CanvasView, at pixel: CGPoint) throws {
     let point = canvas.convert(canvas.transform.screen(pixel), to: nil)
     let event = try #require(
       NSEvent.mouseEvent(
@@ -114,7 +114,7 @@ extension SessionTests {
     default: canvas.mouseMoved(with: event)
     }
   }
-  private func key(_ code: UInt16, _ canvas: CanvasView, shift: Bool = false) throws {
+  func key(_ code: UInt16, _ canvas: CanvasView, shift: Bool = false) throws {
     let event = try #require(
       NSEvent.keyEvent(
         with: .keyDown, location: .zero, modifierFlags: shift ? .shift : [], timestamp: 0,
@@ -282,6 +282,16 @@ extension SessionTests {
     editor.selectTool(.eyedropper)
     #expect(editor.validateMenuItem(copy))
     #expect(try values() == [expected.hex, expected.decimal])
+
+    let loupe = try #require(controls(LoupeView.self, in: content).first)
+    editor.canvas.forgetPointer()
+    try key(124, editor.canvas)
+    let nudged = try #require(editor.canvas.sample)
+    #expect(!loupe.isHidden)
+    editor.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+    #expect(loupe.isHidden && editor.canvas.sample == nudged)
+    try mouse(.mouseMoved, editor.canvas, at: CGPoint(x: 321.5, y: 123.5))
+    #expect(!loupe.isHidden)
 
     // An edit replaces the pixels, so the pin goes with the old revision and the strip
     // returns to the pixel under the pointer, read from the new revision.

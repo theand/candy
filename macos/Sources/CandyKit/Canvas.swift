@@ -84,6 +84,7 @@ final class CanvasView: NSView {
     }
   }
   var enabled = true { didSet { if enabled != oldValue { refreshProbe() } } }
+  var zoomEnabled = true
   var regions = Regions() {
     didSet {
       needsDisplay = true
@@ -159,6 +160,7 @@ final class CanvasView: NSView {
     regions = Regions()
   }
   func cancel() {
+    if case .pan(_, let original) = drag { pan = original }
     if drag != nil {
       pin = priorPin
       regions = prior
@@ -200,8 +202,9 @@ final class CanvasView: NSView {
   }
   /// The pointer left the canvas, or its window stopped being key.
   func forgetPointer() {
-    guard pointer != nil else { return }
+    guard pointer != nil || followsPin else { return }
     pointer = nil
+    followsPin = false
     if tool == .eyedropper { changed() }
   }
   private func track(_ event: NSEvent) {
@@ -220,6 +223,11 @@ final class CanvasView: NSView {
       y: min(max(0, start.y + y), Int(imageSize.height) - 1))
     followsPin = true
     changed()
+  }
+  func setDetectedTextRegions(_ boxes: [PixelRect]) {
+    // Cancelling a drag in another tool must not undo a completed detection.
+    if drag != nil { prior = Regions(selection: prior.selection, boxes: boxes) }
+    regions = Regions(selection: regions.selection, boxes: boxes)
   }
   func clearTextRegions() {
     guard enabled, tool == .text, !regions.boxes.isEmpty else { return }
@@ -468,7 +476,7 @@ final class CanvasView: NSView {
     return super.resignFirstResponder()
   }
   private func magnify(_ factor: CGFloat, at screen: CGPoint) {
-    guard image != nil else { return }
+    guard zoomEnabled, image != nil else { return }
     let before = transform.image(screen)
     zoom = min(16, max(0.01, (zoom ?? CGFloat(zoomPercent) / 100) * factor))
     let after = transform.screen(before)

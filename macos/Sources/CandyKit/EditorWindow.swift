@@ -38,6 +38,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
   private var rgbButton: NSButton?
   var interactionBlocked = false {
     didSet {
+      canvas.zoomEnabled = !interactionBlocked
       if interactionBlocked { canvas.cancel() }
       refresh()
     }
@@ -84,7 +85,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
     buildContent()
     configureOptions()
     session.onChange = { [weak self] in self?.refresh() }
-    session.onRegions = { [weak self] regions in self?.canvas.regions = Regions(boxes: regions) }
+    session.onRegions = { [weak self] regions in self?.canvas.setDetectedTextRegions(regions) }
     canvas.onChange = { [weak self] in self?.refreshStatus() }
     canvas.onClearTextRegions = { [weak self] in
       guard let self else { return }

@@ -303,6 +303,47 @@ extension SessionTests {
     try escape(canvas)
     #expect(canvas.regions == Regions())
   }
+  @Test func detectionPreservesASelectionAndSurvivesDragCancellation() async throws {
+    _ = NSApplication.shared
+    let editor = EditorWindow()
+    defer { editor.session.invalidate() }
+    editor.session.load(sampleImageFixture)
+    try await settled(editor.session)
+    editor.selectTool(.text)
+    editor.session.detect()
+    editor.selectTool(.select)
+    let canvas = editor.canvas
+    let start = CGPoint(x: 50, y: 50)
+    let end = CGPoint(x: 250, y: 250)
+    try mouse(.leftMouseDown, canvas, at: start)
+    try mouse(.leftMouseDragged, canvas, at: end)
+    try mouse(.leftMouseUp, canvas, at: end)
+    let selection = try #require(canvas.regions.selection)
+    try mouse(.leftMouseDown, canvas, at: CGPoint(x: 150, y: 150))
+    try mouse(.leftMouseDragged, canvas, at: end)
+    let moved = try #require(canvas.regions.selection)
+    #expect(moved != selection)
+    let boxes = [PixelRect(x: 20, y: 30, width: 100, height: 40)]
+    editor.session.acceptDetection(.success(boxes), generation: editor.session.generation)
+    #expect(canvas.regions == Regions(selection: moved, boxes: boxes))
+    try escape(canvas)
+    #expect(canvas.regions == Regions(selection: selection, boxes: boxes))
+  }
+  @Test func escapeRestoresThePanBeforeTheDrag() throws {
+    _ = NSApplication.shared
+    let canvas = CanvasView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
+    let preview = try RustDocument.open(sampleImageFixture).render()
+    canvas.image = preview.preview.image()
+    canvas.imageSize = preview.state.size
+    let original = CGPoint(x: 10, y: 15)
+    canvas.pan = original
+    try key(49, canvas)
+    try mouse(.leftMouseDown, canvas, at: CGPoint(x: 100, y: 100))
+    try mouse(.leftMouseDragged, canvas, at: CGPoint(x: 200, y: 200))
+    #expect(canvas.pan != original)
+    try escape(canvas)
+    #expect(canvas.pan == original)
+  }
   @Test func textRegionCancellationRespectsInteractionLocks() async throws {
     _ = NSApplication.shared
     let editor = EditorWindow()
@@ -338,13 +379,20 @@ extension SessionTests {
     editor.session.apply(.resize(200, 132))
     try await settled(editor.session)
     let revision = editor.session.generation
+    let scroll = try #require(CGEvent(
+      scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 10, wheel2: 0, wheel3: 0))
+    let event = try #require(NSEvent(cgEvent: scroll))
     editor.interactionBlocked = true
     #expect(!editor.canvas.enabled)
+    editor.canvas.scrollWheel(with: event)
+    #expect(editor.canvas.zoom == nil && editor.canvas.pan == .zero)
     editor.undo(nil)
     #expect(editor.session.generation == revision)
     #expect(!editor.windowShouldClose(editor.window!))
     editor.interactionBlocked = false
     #expect(editor.canvas.enabled)
+    editor.canvas.scrollWheel(with: event)
+    #expect(editor.canvas.zoom != nil)
     editor.undo(nil)
     try await settled(editor.session)
     #expect(editor.session.state?.width == 1000)
