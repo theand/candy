@@ -208,10 +208,11 @@ fn raster_size(size: usvg::Size) -> Result<(u32, u32)> {
     let enlarge = (f64::from(MIN_SIDE) / w.max(h)).max(1.0);
     let fit = (MAX_PIXELS as f64 / (w * h)).sqrt();
     let scale = enlarge.min(fit);
-    // Rounding up both sides could cross the limit when shrinking to fit.
+    // Even an unscaled fractional size can exceed the limit after rounding.
+    let round_down = scale < 1.0 || w.round() * h.round() > MAX_PIXELS as f64;
     let side = |v: f64| {
         let scaled = v * scale;
-        let scaled = if scale < 1.0 {
+        let scaled = if round_down {
             scaled.floor()
         } else {
             scaled.round()
@@ -267,6 +268,7 @@ mod tests {
         let size = |w, h| usvg::Size::from_wh(w, h).unwrap();
         assert_eq!(raster_size(size(2048.0, 10.5)).unwrap(), (2048, 11));
         assert_eq!(raster_size(size(1024.0, 1024.0)).unwrap(), (1024, 1024));
+        assert_eq!(raster_size(size(10000.0, 6710.8)).unwrap(), (10000, 6710));
         let (w, h) = raster_size(size(20000.0, 30000.0)).unwrap();
         assert!(u64::from(w) * u64::from(h) <= MAX_PIXELS, "{w}x{h}");
         assert!(
