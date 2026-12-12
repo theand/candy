@@ -122,7 +122,7 @@ impl Report<'_> {
             + 2;
         lines
             .iter()
-            .map(|(label, value)| format!("{label:<width$}{value}\n"))
+            .map(|(label, value)| format!("{label:<width$}{}\n", crate::display_text(value)))
             .collect()
     }
 

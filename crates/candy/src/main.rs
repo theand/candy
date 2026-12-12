@@ -14,7 +14,7 @@ fn display_text(text: &str) -> String {
 
 fn main() {
     if let Err(error) = cli::run(cli::Cli::parse()) {
-        eprintln!("candy: {error:#}");
+        eprintln!("candy: {}", display_text(&format!("{error:#}")));
         std::process::exit(1);
     }
 }

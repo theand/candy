@@ -47,6 +47,41 @@ fn commands_produce_expected_images_and_protect_originals() {
     }
 }
 #[test]
+fn control_characters_in_paths_stay_in_files_and_json_but_not_terminal_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("album\nphoto.png");
+    let inspect = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_candy"))
+            .arg("inspect")
+            .arg(&path)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let missing = inspect(&[]);
+    assert!(!missing.status.success());
+    let error = String::from_utf8(missing.stderr).unwrap();
+    assert_eq!(error.lines().count(), 1);
+    let result = run(&["rotate", "--cw"], &source(), &path);
+    assert!(result.status.success() && path.is_file());
+    let saved = String::from_utf8(result.stderr).unwrap();
+    assert_eq!(saved.lines().count(), 1);
+    let text = inspect(&[]);
+    assert!(text.status.success());
+    let text = String::from_utf8(text.stdout).unwrap();
+    assert!(
+        text.lines()
+            .next()
+            .unwrap()
+            .contains("album\u{fffd}photo.png")
+    );
+    let json = inspect(&["--json"]);
+    assert!(json.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(report["path"], path.to_str().unwrap());
+}
+
+#[test]
 fn oversized_inputs_fail_before_replacing_output() {
     let dir = tempfile::tempdir().unwrap();
     let output = dir.path().join("copy.png");

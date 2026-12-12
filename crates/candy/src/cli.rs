@@ -280,9 +280,10 @@ fn edit(
     let image = candy_macos::load(input)?;
     let result = candy_core::apply(&image, &operation(&image)?)?;
     candy_macos::save_with_options(&result, output, overwrite, options)?;
+    let saved_path = files.output.as_deref().unwrap_or(&files.path);
     eprintln!(
         "Saved {} ({} × {})",
-        files.output.as_deref().unwrap_or(&files.path).display(),
+        crate::display_text(&saved_path.to_string_lossy()),
         result.width(),
         result.height()
     );
