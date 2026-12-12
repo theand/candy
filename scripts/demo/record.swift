@@ -2,8 +2,8 @@
 // moves the real pointer through the edits listed in the scene's targets JSON (render-scenes.sh),
 // and writes Candy's windows to a movie, with an optional still of the finished window.
 //
-// The recording takes over the mouse and brings Candy to the front: run it only while nobody is
-// using the Mac. --dry-run touches neither; it checks the window, the controls and the capture.
+// Run only while nobody is using the Mac. --dry-run skips pointer input but still launches
+// Candy and writes the capture. Use separate output paths for checks.
 //
 //   swiftc -O -swift-version 5 -o /tmp/candy-record scripts/demo/record.swift
 //   /tmp/candy-record --app dist/Candy-theand-fork.app --image SCENE.png --targets SCENE.json --lang ko \

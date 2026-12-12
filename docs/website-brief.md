@@ -10,7 +10,7 @@ OWN-WORLD: White, deep ink, coral image stage, familiar rounded controls, clear 
 
 STORY: Understand the small-edit workflow, see the seven tools, with original protection and save options beside them, discover terminal integration, then install with Homebrew or download the signed app. macOS 14+, local OCR and original protection are factual proof.
 
-FIRST VIEWPORT: Name and language links; generous headline and concise copy beside a coral stage playing a recording of the real editor in the page language. Install action is beside GitHub. A command strip begins the second section.
+FIRST VIEWPORT: Name and language links, a GitHub corner link, and a headline and concise copy beside a coral stage playing a recording of the real editor in the page language. The download button sits beside a Homebrew link. Features follow the hero, then the terminal examples.
 
 FORM: Direct code-led implementation of the user's narrow request for a simple introduction, extending Candy's established coral/native identity. No new visual-world selection or generated comp.
 

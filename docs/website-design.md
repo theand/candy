@@ -48,7 +48,7 @@ typography:
     fontWeight: 650
   command:
     fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace"
-    fontSize: "16px"
+    fontSize: "15px"
     lineHeight: 2
 rounded:
   control: "10px"
@@ -95,7 +95,7 @@ The site explicitly uses a light color scheme, independently of the native app's
 
 ## Typography
 
-Use the platform sans-serif stack without downloaded or bundled fonts, including for the header name, so the pages make no font request. Command examples use the platform monospace stack. Headings have tight tracking and balanced wrapping; paragraphs have generous leading. Introductory copy is limited to 38 characters per line, feature copy to 35, and other prose generally to 45–50.
+Use the platform sans-serif stack without downloaded or bundled fonts, including for the header name, so the pages make no font request. Command examples use the platform monospace stack at 15px, dropping to 14px at the mobile breakpoint. Headings have tight tracking and balanced wrapping; paragraphs have generous leading. Introductory copy is limited to 38 characters per line, feature copy to 35, and other prose generally to 45–50.
 
 Korean headings and paragraphs keep words together, including feature titles and installation notes. The Korean display role has its own size and leading; its introductory copy is 18px. At the intermediate breakpoint English display text becomes 52px. At the mobile breakpoint display text is 56px in English and 50px in Korean; on the narrowest screens these become 48px and 44px. Mobile English introductory copy becomes 17px and feature copy 14px.
 
@@ -105,11 +105,11 @@ The centered content width is capped at 1200px with 40px side gutters. At 950px 
 
 At 950px the hero gap becomes 32px and terminal/build gaps become 40px. At 700px the hero, terminal and build sections stack; features become two columns, file-format rows stack, and the footer becomes vertical. Below 370px features become a single column. Action links wrap naturally. Code examples scroll horizontally within their own blocks.
 
-Desktop hero padding is 64px above and 90px below, increasing to 90px and 110px at 1500px. Other major sections use 50–88px vertical padding. Mobile section padding reduces to 36–54px. The mobile header keeps language navigation and hides its extra GitHub link; the hero still provides GitHub access.
+Desktop hero padding is 64px above and 90px below, increasing to 90px and 110px at 1500px. Other major sections use 50–88px vertical padding. Mobile section padding reduces to 36–54px. Language navigation stays visible on mobile. The GitHub corner link shrinks from 80px to 60px.
 
 ## Elevation & Depth
 
-Most content is flat. The real editor demo is the single raised object, using `0 18px 36px #57231335`. Its coral stage rotates −2 degrees and the image rotates back 2 degrees, keeping the application upright. The image arrives once over 0.7 seconds with `cubic-bezier(.16,1,.3,1)`, moving up from 12px and clearing a 2px blur. Reduced-motion preference disables this animation and smooth anchor scrolling.
+Most content is flat. The editor demo uses `0 18px 36px #57231335`. The terminal recording and its poster use a thin outline and a softer shadow. Its coral stage rotates −2 degrees and the image rotates back 2 degrees, keeping the application upright. The image arrives once over 0.7 seconds with `cubic-bezier(.16,1,.3,1)`, moving up from 12px and clearing a 2px blur. Reduced-motion preference disables this animation and smooth anchor scrolling.
 
 ## Shapes
 
@@ -117,12 +117,12 @@ Rounded corners identify the primary action, image, coral stage and build block.
 
 ## Components
 
-- **Brand mark:** `assets/mark.svg`, a coral spiral disc with a white band and coral rim, sits at 30px beside the product name set as live text in the system font: “Candy” in English and Japanese and “캔디” in Korean, 25px bold (23px on mobile) with −0.02em tracking, in ink. The text names the link. The favicon `assets/favicon.svg` sets a cream and coral spiral on a deep rust (`#6b2a1e`) rounded square so it stays legible in light and dark tab bars. The mark and favicon reuse the app icon's lollipop spiral from `scripts/icon/`; social cards rebuild with `scripts/build-og.sh` after the mark or name changes.
-- **Primary action:** an anchor styled as an ink button, with a minimum height of 48px. Its destination is the installation section. Supporting actions remain underlined text links.
+- **Brand mark:** `assets/mark.svg`, a coral spiral disc with a white band and coral rim, sits at 30px beside the product name set as live text in the system font: “Candy” in English and Japanese and “캔디” in Korean, 25px bold (23px on mobile) with −0.02em tracking, in ink. The text names the link. The favicon `assets/favicon.svg` enlarges the coral and white disc on a transparent background. The mark and favicon reuse the app icon's lollipop spiral from `scripts/icon/`; social cards rebuild with `scripts/build-og.sh` after the mark or name changes.
+- **Primary action:** an anchor styled as an ink button, with a minimum height of 48px. It downloads the release ZIP. The adjacent Homebrew link goes to the installation section.
 - **Language navigation:** visible English, Korean and Japanese links, each declaring its language. The current page is bold and marked with `aria-current="page"`.
 - **Editor demo:** a muted, looping, inline H.264 video per language (1280 × 1100, about 26 s, under 0.8 MB) of the real Candy window, in the light appearance and the page's language, editing three made-up screenshots in turn: a group chat, a spreadsheet and an order page. Each scene mosaics personal details and highlights the line that matters; the chat scene ends with the eyedropper reading an avatar's color. The loop opens and closes on the finished order page, which is also the poster, so the seam is invisible. Corners are clipped at 12 px to match the recorded window. A 24 px pause button beside the caption, added by inline script, satisfies WCAG 2.2.2. With reduced motion, a still of the finished order page replaces the video and the button. Asset provenance is recorded in `site/assets/credits.txt`.
-- **Social cards:** separate English, Korean and Japanese PNGs at 1200 × 630, rendered from `scripts/og/index.html`. Warm paper carries the mark and localized name, large localized headline, short product description and domain; an angled coral panel carries the language's finished order-page still, platform requirements and the download size, matching the hero. The system font stack, ink and accent colors extend the landing page. These static export layouts do not affect the responsive website.
-- **Terminal example:** selectable command text, with decorative shell prompts excluded from selection and the accessibility tree. The Homebrew install command remains plain text inside a white inset block.
+- **Social cards:** separate English, Korean and Japanese PNGs at 1200 × 630, rendered from `scripts/og/index.html`. Warm paper carries the mark and localized name, large localized headline, short product description and domain; an angled coral panel carries the language's finished order-page still and platform requirements. The system font stack, ink and accent colors extend the landing page. These static export layouts do not affect the responsive website.
+- **Terminal example:** selectable command text, with decorative shell prompts excluded from selection and the accessibility tree. The Homebrew install command remains plain text inside a white inset block. All three pages share a 1280 × 894 terminal recording.
 - **Page structure:** one main heading, labeled sections, native links, header, main and footer landmarks. A localized skip link appears on keyboard focus. Links receive a 3px accent focus outline offset by 5px.
 
 ## Do's and Don'ts

@@ -53,11 +53,13 @@ is recorded in `site/assets/credits.txt`.
 ## Re-record the demo
 
 The demo videos, their posters and the social cards show the real app, so a release that changes
-what the editor looks like needs a new recording. `scripts/demo/` holds everything:
+what the editor looks like needs a new recording. Use a separate, empty work directory
+for the dry run. It skips pointer input but still launches Candy, which can take focus,
+and writes movies and stills over any matching files in that directory.
 
 ```sh
 scripts/build-app.sh                                   # the release build is what gets recorded
-CANDY_DEMO_DRY_RUN=1 scripts/demo/record-demo.sh       # every scene, without touching the mouse
+CANDY_DEMO_DRY_RUN=1 scripts/demo/record-demo.sh .impeccable/review/demo-check
 scripts/demo/record-demo.sh                            # takes over the mouse for about four minutes
 python3 scripts/demo/build-video.py                    # writes site/assets/candy-demo-*.mp4 and candy-editor-*
 scripts/build-og.sh                                    # the social cards use the new stills

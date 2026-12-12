@@ -5,8 +5,9 @@
 # assets.
 #
 # The recording moves the real pointer and brings Candy to the front for about four minutes.
-# Run it only while nobody is using the Mac. Set CANDY_DEMO_DRY_RUN=1 to check every scene
-# without touching the mouse or activating Candy.
+# Run only while nobody is using the Mac. CANDY_DEMO_DRY_RUN=1 skips pointer input
+# but Candy may still take focus.
+# Use a separate WORK_DIR for checks. Both modes replace movies and stills.
 #
 #   scripts/build-app.sh
 #   scripts/demo/record-demo.sh [WORK_DIR]         # default .impeccable/review/demo
