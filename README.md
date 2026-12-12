@@ -4,13 +4,8 @@
 
 This fork installs as `Candy-theand-fork.app` with a separate bundle identifier
 (`me.told.candy.theand-fork.app`), so it can coexist with Homebrew's upstream
-Candy. Local builds use `dist/Candy-theand-fork.app`; install the fork with:
-
-```sh
-scripts/build-app.sh
-ditto dist/Candy-theand-fork.app /Applications/Candy-theand-fork.app
-open /Applications/Candy-theand-fork.app
-```
+Candy. To install the fork, follow the [local DMG instructions](docs/releasing.md#local-fork-dmg).
+To run a local build without installing it, see [Build and run](#build-and-run).
 
 A small image tool for your Mac. View an image in a Kitty-compatible terminal,
 then open a lightweight editor when you need to change it.
@@ -26,7 +21,8 @@ support **Apple Silicon**.
 
 ## Install
 
-Install the app and CLI together with Homebrew:
+The Homebrew cask and release ZIP install upstream Candy. To install the
+upstream app and CLI together with Homebrew, run
 
 ```sh
 brew install --cask rath/tap/candy
@@ -58,7 +54,7 @@ cargo install --locked --path crates/candy
 ```
 
 `cargo install` does not build the Swift editor. Build `dist/Candy-theand-fork.app` with the
-script above and open it, or copy it to `/Applications` or `~/Applications`:
+script above and open it directly.
 
 ```sh
 open dist/Candy-theand-fork.app
@@ -178,8 +174,8 @@ returns to the grid.
 | Home, `g` / End, `G` | First / last entry |
 | Enter | Open a folder, or show the selected image large and return |
 | Backspace | Open the parent folder |
-| Tab | Switch between the list and the grid |
-| `e` | Open the selected image in Candy.app and keep browsing |
+| Tab / Shift-Tab | Switch between the list and the grid |
+| `e` | Open the selected image in the configured editor (by default, Candy-theand-fork.app) and keep browsing |
 | `r` | Rescan the folder and refresh its previews |
 | `?` | Show keyboard help; scroll with arrows or Page Up/Down, close with `?` or Esc |
 | Esc | Return from the large image or the grid, or quit from the list |
@@ -202,7 +198,9 @@ the tmux client. Use `candy browse --display kitty` to try another terminal.
 Local tmux uploads wait up to 500 ms for file consumption and retry once.
 You can keep navigating or quit while a transfer is pending. Under heavy
 output load tmux can also discard graphics commands. The browser draws from a
-pool of 240 image IDs and repeats the cleanup of every ID it used on exit.
+pool of 240 image IDs. Outside the grid, it reserves two IDs for the preview
+and its replacement. On exit it deletes live images. Under tmux it repeats
+cleanup for every ID it used.
 Over SSH, a dropped inline upload can leave a blank preview. Press `r` to
 send it again. Normal exit restores the shell screen and terminal mode.
 SIGTERM and SIGHUP can leave the terminal in raw mode.
@@ -295,9 +293,9 @@ candy rotate photo.heic --cw -o rotated.heic --quality 90
 One resize dimension preserves the aspect ratio; providing both sets the exact
 size. `rotate` turns a quarter turn clockwise (`--cw`) or counterclockwise
 (`--ccw`). Use `--force` to replace an existing output; it never permits overwriting
-the input. `--in-place` is the one way to change the input: the result is
-re-encoded in the file's own format and swapped in atomically, keeping the
-file's permissions and following a symlink to the file it points at. Metadata
+the input. Only `--in-place` changes the input. It follows symlinks and
+atomically replaces the target, keeping its permissions. The target's extension
+selects the encoder, so a PNG named `photo.jpg` becomes a JPEG. Metadata
 such as EXIF is not carried over, and lossy formats are recompressed, so prefer
 `-o` when the original matters. Run `candy --help` or `candy <command> --help`
 for details.
@@ -315,9 +313,10 @@ encoder failures at exactly 1.0 on some macOS versions and hardware.
 orientation, color model, bit depth, alpha, color profile and DPI from the
 file's headers, then reports statistics of the pixels Candy would edit (8-bit
 sRGB after orientation): opaque, translucent and transparent counts, the
-alpha-weighted average color and the number of distinct colors. `--json`
-prints the same report as one JSON object; `pixels` is `null` and
-`pixels_error` explains why when the image cannot be decoded.
+alpha-weighted average color and the number of distinct RGB colors among
+pixels with nonzero alpha. Terminal text replaces control characters in paths
+with `U+FFFD`. `--json` preserves the path in a single JSON object. If the
+image cannot be decoded, `pixels` is `null` and `pixels_error` explains why.
 
 ## Formats and current limits
 

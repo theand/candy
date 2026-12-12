@@ -110,7 +110,7 @@ pub struct Files {
         conflicts_with = "in_place"
     )]
     pub output: Option<PathBuf>,
-    /// Replace the input file itself, re-encoded in its own format.
+    /// Replace the input. The target extension sets the format.
     #[arg(short, long)]
     pub in_place: bool,
     /// Replace an existing output file (never the input).
