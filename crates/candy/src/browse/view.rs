@@ -801,16 +801,20 @@ mod tests {
             rows: 8,
             ..Screen::default()
         }));
-        let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
         let mut state = ListState::default();
         let thumbs = Thumbs::default();
         let mut rows = |app: &App| {
+            let (columns, height) = (app.screen.columns, app.screen.rows);
+            let mut terminal = Terminal::new(TestBackend::new(columns, height)).unwrap();
             terminal
                 .draw(|frame| draw(frame, app, &mut state, None, &thumbs))
                 .unwrap();
             let buf = terminal.backend().buffer();
-            let reversed = (1..7).find(|&y| buf[(0, y)].modifier.contains(Modifier::REVERSED));
-            let text: Vec<_> = (1..7).map(|y| row(buf, y).trim_end().to_owned()).collect();
+            let list = 1..height - 1;
+            let reversed = list
+                .clone()
+                .find(|&y| buf[(0, y)].modifier.contains(Modifier::REVERSED));
+            let text: Vec<_> = list.map(|y| row(buf, y).trim_end().to_owned()).collect();
             (state.offset(), reversed, text)
         };
         app.update(Action::Last);
@@ -834,6 +838,25 @@ mod tests {
         let (offset, reversed, text) = rows(&app);
         assert_eq!((offset, reversed), (43, Some(1)));
         assert_eq!(text[0], "> 여 행 _2026_12_07_서 …MG_00043_edited.png");
+        // A shorter terminal pulls the start down to keep the last row selected;
+        // growing again keeps that start.
+        app.update(Action::Last);
+        assert_eq!(rows(&app).0, 44);
+        for (height, expected) in [(5, (47, Some(3))), (8, (47, Some(3)))] {
+            app.update(Action::Resize(Screen {
+                columns: 40,
+                rows: height,
+                ..Screen::default()
+            }));
+            let (offset, reversed, _) = rows(&app);
+            assert_eq!((offset, reversed), expected, "{height} rows");
+        }
+        // A rescan to ten entries leaves the old start past the end.
+        app.update(Action::Rescanned(sample_app(&names[..10]).listing));
+        let (offset, reversed, text) = rows(&app);
+        assert_eq!((offset, reversed), (9, Some(1)));
+        assert_eq!(text[0], "> 여 행 _2026_12_07_서 …MG_00009_edited.png");
+        assert!(text[1..].iter().all(String::is_empty), "{text:?}");
     }
 
     #[test]
