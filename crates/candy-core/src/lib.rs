@@ -1,6 +1,6 @@
 //! Shared, deterministic image operations. Coordinates are always image pixels.
 use anyhow::{Context, Result, bail, ensure};
-use image::{DynamicImage, ImageFormat, Rgba, RgbaImage, imageops};
+use image::{DynamicImage, GenericImageView, ImageFormat, Rgba, RgbaImage, imageops};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -129,7 +129,7 @@ fn resize_rgba(
     }
     let mut premultiplied = input.clone();
     premultiply(&mut premultiplied);
-    let mut out = imageops::resize(&premultiplied, width, height, filter);
+    let mut out = resample(&premultiplied, width, height, filter);
     for p in out.pixels_mut() {
         for c in 0..3 {
             p[c] = if p[3] == 0 {
@@ -140,6 +140,93 @@ fn resize_rgba(
         }
     }
     Ok(out)
+}
+
+/// `imageops::resize` from image 0.25.10 for the filters Candy uses, streamed by
+/// output row. The vertical-then-horizontal f32 passes, weights and rounding are
+/// unchanged, so the bytes match, but the f32 intermediate holds one row of the
+/// input width instead of input width × output height.
+fn resample(image: &RgbaImage, width: u32, height: u32, filter: imageops::FilterType) -> RgbaImage {
+    let (kernel, support): (fn(f32) -> f32, f32) = match filter {
+        imageops::FilterType::Triangle => {
+            (|x| if x.abs() < 1.0 { 1.0 - x.abs() } else { 0.0 }, 1.0)
+        }
+        imageops::FilterType::Lanczos3 => (lanczos3, 3.0),
+        _ => return imageops::resize(image, width, height, filter),
+    };
+    let (in_width, in_height) = image.dimensions();
+    if in_width == 0 || in_height == 0 {
+        return imageops::resize(image, width, height, filter);
+    }
+    let columns: Vec<_> = (0..width)
+        .map(|x| taps(kernel, support, x, in_width, width))
+        .collect();
+    let mut row = vec![[0f32; 4]; in_width as usize];
+    let mut out = image.buffer_with_dimensions(width, height);
+    for y in 0..height {
+        let (top, weights) = taps(kernel, support, y, in_height, height);
+        for (x, sum) in row.iter_mut().enumerate() {
+            *sum = [0.0; 4];
+            for (i, w) in weights.iter().enumerate() {
+                let p = image.get_pixel(x as u32, top + i as u32);
+                for c in 0..4 {
+                    sum[c] += f32::from(p[c]) * w;
+                }
+            }
+        }
+        for (x, (left, weights)) in columns.iter().enumerate() {
+            let mut sum = [0f32; 4];
+            for (i, w) in weights.iter().enumerate() {
+                let p = row[*left as usize + i];
+                for c in 0..4 {
+                    sum[c] += p[c] * w;
+                }
+            }
+            let pixel = sum.map(|v| v.clamp(0.0, 255.0).round() as u8);
+            out.put_pixel(x as u32, y, Rgba(pixel));
+        }
+    }
+    out
+}
+
+/// The first source sample and normalized weights for output sample `out`,
+/// computed exactly as image 0.25.10 does for each axis.
+fn taps(kernel: fn(f32) -> f32, support: f32, out: u32, len: u32, new_len: u32) -> (u32, Vec<f32>) {
+    let ratio = len as f32 / new_len as f32;
+    let sratio = if ratio < 1.0 { 1.0 } else { ratio };
+    let src_support = support * sratio;
+    let center = (out as f32 + 0.5) * ratio;
+    let left = ((center - src_support).floor() as i64).clamp(0, i64::from(len) - 1) as u32;
+    let right =
+        ((center + src_support).ceil() as i64).clamp(i64::from(left) + 1, i64::from(len)) as u32;
+    let center = center - 0.5;
+    let mut weights: Vec<f32> = (left..right)
+        .map(|i| kernel((i as f32 - center) / sratio))
+        .collect();
+    let mut sum = 0.0;
+    for w in &weights {
+        sum += w;
+    }
+    for w in &mut weights {
+        *w /= sum;
+    }
+    (left, weights)
+}
+
+fn lanczos3(x: f32) -> f32 {
+    let sinc = |t: f32| {
+        if t == 0.0 {
+            1.0
+        } else {
+            let a = t * std::f32::consts::PI;
+            a.sin() / a
+        }
+    };
+    if x.abs() < 3.0 {
+        sinc(x) * sinc(x / 3.0)
+    } else {
+        0.0
+    }
 }
 
 /// Fit a straight-alpha preview within both bounds without enlarging the image.
@@ -778,6 +865,25 @@ mod tests {
         );
         assert!(resize_dimensions(400, 200, Some(0), None).is_err());
         assert!(validate_dimensions(u32::MAX, u32::MAX).is_err());
+    }
+    #[test]
+    fn streamed_resample_matches_imageops_resize() {
+        let image = RgbaImage::from_fn(23, 7, |x, y| {
+            let a = [0, 40, 128, 255][((x + y) % 4) as usize];
+            Rgba([(x * 11) as u8, (y * 37) as u8, ((x * y) % 256) as u8, a])
+        });
+        for filter in [
+            imageops::FilterType::Triangle,
+            imageops::FilterType::Lanczos3,
+        ] {
+            for (width, height) in [(7, 23), (5, 3), (61, 9), (1, 1), (23, 31)] {
+                assert_eq!(
+                    resample(&image, width, height, filter),
+                    imageops::resize(&image, width, height, filter),
+                    "{width}x{height} {filter:?}"
+                );
+            }
+        }
     }
     #[test]
     fn quarter_turns_swap_dimensions_and_undo_each_other() {
