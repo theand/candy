@@ -23,3 +23,19 @@
 [인코더 실패](../../crates/candy-core/tests/save_options.rs#L128)는 기존 출력 바이트와 파일 수를, [편집 이력](../../crates/candy-core/src/history.rs#L138)은 캐시에서 빠진 뒤의 픽셀과 분기 상태를 확인한다. [SVG](../../crates/candy-core/src/svg.rs#L339)는 gzip과 참조 문서의 누적 한도, [문자 검출](../../crates/candy-macos/tests/formats_and_ocr.rs#L371)은 카드의 글자 픽셀과 영역 안팎을 검증한다. [오래된 검출](../../macos/Tests/CandyKitTests/EngineTests.swift#L76)은 직접 결과를 전달해 폐기를 확인하고, [임시 가져오기](../../macos/Tests/CandyKitTests/CLIImportTests.swift#L16)는 권한과 무관한 파일의 보존을 검증한다.
 
 실제 종료·저장 시트, 물리 터미널과 tmux 렌더링, Finder 연결, 다른 macOS 버전의 코덱, 사이트·배포·녹화 스크립트의 동작은 검증하지 않았다. 테스트가 실행됐어도 모든 메뉴와 포맷 조합의 단언을 전수 판정하지 않았다. 의도적인 코드 변형 시험은 하지 않았다.
+
+## 2026-12-13 후속 시험
+
+다섯 공백을 모두 시험으로 옮겼다. 제품 코드는 바꾸지 않았다.
+
+| 공백 | 시험 | 검출 확인(일시 변형) |
+|---|---|---|
+| 수정 문서 저장 후 닫기 | [WindowFlowTests](../../macos/Tests/CandyKitTests/WindowFlowTests.swift) `savingOnCloseClosesOnlyThatWindowAfterALateOpen`, `9b2aa6a` | 닫기 완료가 다른 창을 닫게 함, 확인 시트의 Cancel을 승인으로 처리 |
+| 종료 취소 | 같은 파일 `cancelingQuitUnlocksEditorsAndOpensTheQueuedFileOnce`, `9b2aa6a` | 잠금 해제 생략, 대기 파일 두 번 열기, 종료 중 열기 요청을 대기열에 넣지 않음 |
+| 강제 저장의 원본 별칭 | [cli.rs](../../crates/candy/tests/cli.rs) `force_never_replaces_the_original_through_a_hard_link`, `..._symlink`, `d819b02` | `protect_original` 호출 제거 |
+| 늦은 썸네일 | [browse.rs](../../crates/candy/tests/browse.rs) `a_rescan_discards_a_thumbnail_file_the_terminal_has_not_read`, `2ae1116` | 대기 파일 정리에서 썸네일 조건을 항상 참으로 |
+| 픽셀 한도 초과 검사 | cli.rs `inspect_reports_headers_of_an_image_over_the_pixel_limit`, `d819b02` | 픽셀 로드 오류를 그대로 반환 |
+
+- 저장 확인은 확인 시트의 Cancel과 Save로 구동한다. 첫 사본은 `session.save`로 저장했다. 이 프로세스의 `NSSavePanel`은 원격 패널이라 확인하면 런 루프가 멈춰 저장 패널의 확인·취소는 시험하지 않았다. 필요하면 저장 URL 선택을 주입하는 이음새가 있어야 한다.
+- 늦은 썸네일 시험은 이미지 한 장짜리 임시 폴더와 가짜 tmux를 쓰고 sleep 없이 출력 이벤트로 진행한다. 30회 반복과 전체 병렬 실행에서 통과했다.
+- `cargo test --locked --workspace` 138건, `scripts/build-app.sh --debug` 뒤 `scripts/swift.sh test` 38건(4개 스위트)이 통과했다. Swift 시험은 실행 중 실제 창과 시트를 잠깐 띄운다.
