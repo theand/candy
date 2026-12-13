@@ -193,23 +193,35 @@ fn draw_list(frame: &mut Frame, list: Rect, app: &App, list_state: &mut ListStat
         title(app, inner.width),
         Rect::new(inner.x, inner.y, inner.width, inner.height.min(1)),
     );
+    let area = Rect::new(
+        inner.x,
+        inner.y.saturating_add(1),
+        inner.width,
+        inner.height.saturating_sub(1),
+    );
+    let entries = &app.listing.entries;
+    let selected = app.entry().map(|_| app.selected);
+    list_state.select(selected);
+    if area.is_empty() || entries.is_empty() {
+        return;
+    }
+    // Shortening every name cost a frame time proportional to the folder, so
+    // only the visible rows are built. Names have no control characters, so each
+    // row is one line and ratatui's List scrolls by this rule: keep the offset
+    // unless the selection has left the view.
+    let rows = usize::from(area.height);
+    let offset = list_state.offset().min(entries.len() - 1);
+    let first = selected.map_or(offset, |s| offset.clamp((s + 1).saturating_sub(rows), s));
+    let visible = &entries[first..entries.len().min(first + rows)];
     let items =
-        List::new(app.listing.entries.iter().map(|entry| {
+        List::new(visible.iter().map(|entry| {
             grid::fit_middle(&entry.name, usize::from(inner.width.saturating_sub(2)))
         }))
         .highlight_style(Style::new().add_modifier(Modifier::REVERSED))
         .highlight_symbol("> ");
-    list_state.select(app.entry().map(|_| app.selected));
-    frame.render_stateful_widget(
-        items,
-        Rect::new(
-            inner.x,
-            inner.y.saturating_add(1),
-            inner.width,
-            inner.height.saturating_sub(1),
-        ),
-        list_state,
-    );
+    let mut window = ListState::default().with_selected(selected.map(|s| s - first));
+    frame.render_stateful_widget(items, area, &mut window);
+    *list_state.offset_mut() = first;
 }
 
 fn centered_text(frame: &mut Frame, area: Rect, message: &str) {
@@ -769,6 +781,59 @@ mod tests {
             .unwrap();
         let buf = terminal.backend().buffer();
         assert!((0..9).any(|y| row(buf, y).contains("No images in /images")));
+    }
+
+    #[test]
+    fn the_list_keeps_its_scroll_start_and_shortens_the_rows_it_shows() {
+        // The last name has decomposed Hangul, whose vowel and final jamo take no
+        // columns and must stay with their leading consonant.
+        let mut names: Vec<_> = (0..49)
+            .map(|i| format!("여행_2026_12_07_서울_IMG_{i:05}_edited.png"))
+            .collect();
+        names.push(
+            "IMG_2026_12_07_\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}_서울_여행_00049_edited.png"
+                .into(),
+        );
+        let names: Vec<_> = names.iter().map(String::as_str).collect();
+        let mut app = sample_app(&names);
+        app.update(Action::Resize(Screen {
+            columns: 40,
+            rows: 8,
+            ..Screen::default()
+        }));
+        let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
+        let mut state = ListState::default();
+        let thumbs = Thumbs::default();
+        let mut rows = |app: &App| {
+            terminal
+                .draw(|frame| draw(frame, app, &mut state, None, &thumbs))
+                .unwrap();
+            let buf = terminal.backend().buffer();
+            let reversed = (1..7).find(|&y| buf[(0, y)].modifier.contains(Modifier::REVERSED));
+            let text: Vec<_> = (1..7).map(|y| row(buf, y).trim_end().to_owned()).collect();
+            (state.offset(), reversed, text)
+        };
+        app.update(Action::Last);
+        let (offset, reversed, text) = rows(&app);
+        assert_eq!((offset, reversed), (44, Some(6)));
+        assert_eq!(text[0], "  여 행 _2026_12_07_서 …MG_00044_edited.png");
+        assert_eq!(
+            text[5],
+            "> IMG_2026_12_07_\u{1112}\u{1161}\u{11ab} \u{1100}\u{1173}\u{11af} …_00049_edited.png"
+        );
+        for _ in 0..5 {
+            app.update(Action::Previous);
+        }
+        let (offset, reversed, _) = rows(&app);
+        assert_eq!(
+            (offset, reversed),
+            (44, Some(1)),
+            "moves inside the view keep the start"
+        );
+        app.update(Action::Previous);
+        let (offset, reversed, text) = rows(&app);
+        assert_eq!((offset, reversed), (43, Some(1)));
+        assert_eq!(text[0], "> 여 행 _2026_12_07_서 …MG_00043_edited.png");
     }
 
     #[test]
