@@ -129,7 +129,7 @@ fn resize_rgba(
     }
     let mut premultiplied = input.clone();
     premultiply(&mut premultiplied);
-    let mut out = resample(&premultiplied, width, height, filter);
+    let mut out = resample(&premultiplied, width, height, filter)?;
     for p in out.pixels_mut() {
         for c in 0..3 {
             p[c] = if p[3] == 0 {
@@ -145,39 +145,74 @@ fn resize_rgba(
 /// `imageops::resize` from image 0.25.10 for the filters Candy uses, streamed by
 /// output row. The vertical-then-horizontal f32 passes, weights and rounding are
 /// unchanged, so the bytes match, but the f32 intermediate holds one row of the
-/// input width instead of input width × output height.
-fn resample(image: &RgbaImage, width: u32, height: u32, filter: imageops::FilterType) -> RgbaImage {
+/// input width instead of input width × output height. The column tap table
+/// grows with the output width instead, so the original runs when that is larger.
+fn resample(
+    image: &RgbaImage,
+    width: u32,
+    height: u32,
+    filter: imageops::FilterType,
+) -> Result<RgbaImage> {
     let (kernel, support): (fn(f32) -> f32, f32) = match filter {
-        imageops::FilterType::Triangle => {
-            (|x| if x.abs() < 1.0 { 1.0 - x.abs() } else { 0.0 }, 1.0)
-        }
+        imageops::FilterType::Triangle => (triangle, 1.0),
         imageops::FilterType::Lanczos3 => (lanczos3, 3.0),
-        _ => return imageops::resize(image, width, height, filter),
+        _ => return Ok(imageops::resize(image, width, height, filter)),
     };
     let (in_width, in_height) = image.dimensions();
-    if in_width == 0 || in_height == 0 {
-        return imageops::resize(image, width, height, filter);
+    if in_width == 0 || in_height == 0 || !streaming_is_smaller(in_width, width, height, support) {
+        return Ok(imageops::resize(image, width, height, filter));
     }
-    let columns: Vec<_> = (0..width)
-        .map(|x| taps(kernel, support, x, in_width, width))
-        .collect();
+    stream(image, width, height, kernel, support)
+}
+
+/// Whether the streamed tables, per column a span and at most
+/// 2 × support × ratio + 2 weights plus one f32 RGBA input row, are smaller
+/// than image's input width × output height f32 RGBA intermediate.
+fn streaming_is_smaller(in_width: u32, width: u32, height: u32, support: f32) -> bool {
+    let ratio = (f64::from(in_width) / f64::from(width)).max(1.0);
+    let column_bytes = 16.0 + 4.0 * (2.0 * f64::from(support) * ratio + 2.0);
+    let streamed = f64::from(width) * column_bytes + f64::from(in_width) * 16.0;
+    streamed < f64::from(in_width) * f64::from(height) * 16.0
+}
+
+fn stream(
+    image: &RgbaImage,
+    width: u32,
+    height: u32,
+    kernel: fn(f32) -> f32,
+    support: f32,
+) -> Result<RgbaImage> {
+    let (in_width, in_height) = image.dimensions();
+    let mut weights = Vec::new();
+    let mut spans = Vec::with_capacity(width as usize + 1);
+    for x in 0..width {
+        let start = weights.len();
+        spans.push((
+            taps(kernel, support, x, in_width, width, &mut weights)?,
+            start,
+        ));
+    }
+    spans.push((0, weights.len()));
     let mut row = vec![[0f32; 4]; in_width as usize];
+    let mut vertical = Vec::new();
     let mut out = image.buffer_with_dimensions(width, height);
     for y in 0..height {
-        let (top, weights) = taps(kernel, support, y, in_height, height);
+        vertical.clear();
+        let top = taps(kernel, support, y, in_height, height, &mut vertical)?;
         for (x, sum) in row.iter_mut().enumerate() {
             *sum = [0.0; 4];
-            for (i, w) in weights.iter().enumerate() {
+            for (i, w) in vertical.iter().enumerate() {
                 let p = image.get_pixel(x as u32, top + i as u32);
                 for c in 0..4 {
                     sum[c] += f32::from(p[c]) * w;
                 }
             }
         }
-        for (x, (left, weights)) in columns.iter().enumerate() {
+        for (x, span) in spans.windows(2).enumerate() {
+            let ((left, start), (_, end)) = (span[0], span[1]);
             let mut sum = [0f32; 4];
-            for (i, w) in weights.iter().enumerate() {
-                let p = row[*left as usize + i];
+            for (i, w) in weights[start..end].iter().enumerate() {
+                let p = row[left as usize + i];
                 for c in 0..4 {
                     sum[c] += p[c] * w;
                 }
@@ -186,12 +221,21 @@ fn resample(image: &RgbaImage, width: u32, height: u32, filter: imageops::Filter
             out.put_pixel(x as u32, y, Rgba(pixel));
         }
     }
-    out
+    Ok(out)
 }
 
-/// The first source sample and normalized weights for output sample `out`,
-/// computed exactly as image 0.25.10 does for each axis.
-fn taps(kernel: fn(f32) -> f32, support: f32, out: u32, len: u32, new_len: u32) -> (u32, Vec<f32>) {
+/// Appends the normalized weights for output sample `out`, computed exactly as
+/// image 0.25.10 does for each axis, and returns the first source sample.
+/// image panics when a window's weights sum to zero; this returns an error
+/// rather than writing the resulting NaN as transparent black.
+fn taps(
+    kernel: fn(f32) -> f32,
+    support: f32,
+    out: u32,
+    len: u32,
+    new_len: u32,
+    weights: &mut Vec<f32>,
+) -> Result<u32> {
     let ratio = len as f32 / new_len as f32;
     let sratio = if ratio < 1.0 { 1.0 } else { ratio };
     let src_support = support * sratio;
@@ -200,17 +244,24 @@ fn taps(kernel: fn(f32) -> f32, support: f32, out: u32, len: u32, new_len: u32) 
     let right =
         ((center + src_support).ceil() as i64).clamp(i64::from(left) + 1, i64::from(len)) as u32;
     let center = center - 0.5;
-    let mut weights: Vec<f32> = (left..right)
-        .map(|i| kernel((i as f32 - center) / sratio))
-        .collect();
+    let start = weights.len();
+    weights.extend((left..right).map(|i| kernel((i as f32 - center) / sratio)));
     let mut sum = 0.0;
-    for w in &weights {
+    for w in &weights[start..] {
         sum += w;
     }
-    for w in &mut weights {
+    ensure!(
+        sum != 0.0 && sum.is_finite(),
+        "Cannot resize {len} pixels to {new_len}: the filter has no weight at {out}"
+    );
+    for w in &mut weights[start..] {
         *w /= sum;
     }
-    (left, weights)
+    Ok(left)
+}
+
+fn triangle(x: f32) -> f32 {
+    if x.abs() < 1.0 { 1.0 - x.abs() } else { 0.0 }
 }
 
 fn lanczos3(x: f32) -> f32 {
@@ -872,18 +923,44 @@ mod tests {
             let a = [0, 40, 128, 255][((x + y) % 4) as usize];
             Rgba([(x * 11) as u8, (y * 37) as u8, ((x * y) % 256) as u8, a])
         });
-        for filter in [
-            imageops::FilterType::Triangle,
-            imageops::FilterType::Lanczos3,
+        for (filter, kernel, support) in [
+            (
+                imageops::FilterType::Triangle,
+                triangle as fn(f32) -> f32,
+                1.0,
+            ),
+            (imageops::FilterType::Lanczos3, lanczos3, 3.0),
         ] {
             for (width, height) in [(7, 23), (5, 3), (61, 9), (1, 1), (23, 31)] {
                 assert_eq!(
-                    resample(&image, width, height, filter),
+                    stream(&image, width, height, kernel, support).unwrap(),
                     imageops::resize(&image, width, height, filter),
                     "{width}x{height} {filter:?}"
                 );
             }
         }
+    }
+    #[test]
+    fn streaming_runs_only_when_its_tables_are_smaller() {
+        assert!(streaming_is_smaller(4000, 200, 4000, 3.0));
+        // A 64-megapixel row from one pixel needs a span per output column.
+        assert!(!streaming_is_smaller(1, 16_777_216, 1, 3.0));
+    }
+    #[test]
+    fn a_filter_window_without_weight_is_an_error() {
+        let mut weights = vec![];
+        assert!(taps(|_| 0.0, 1.0, 0, 4, 2, &mut weights).is_err());
+        // A Lanczos3 shrink that SVG input can reach: the last row's only tap is 0.
+        let error = taps(
+            lanczos3,
+            3.0,
+            39_999_988,
+            40_000_000,
+            39_999_989,
+            &mut weights,
+        );
+        assert!(error.is_err(), "{weights:?}");
+        assert_eq!(taps(lanczos3, 3.0, 1, 40, 20, &mut weights).unwrap(), 0);
     }
     #[test]
     fn quarter_turns_swap_dimensions_and_undo_each_other() {
