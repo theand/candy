@@ -18,7 +18,7 @@
 
    **Impact** 다른 터미널에서 이전 세션의 `TMUX`를 물려받으면 Ghostty나 kitty에서도 단일 이미지는 편집기로 열리고 탐색기는 지원하지 않는 터미널로 판정할 수 있다. 전달 설정을 다시 켜는 것만으로는 해결되지 않는다.
 
-   **Evidence** `README.md:120`, `crates/candy/src/cli.rs:236`, `crates/candy/src/browse/mod.rs:501`, `crates/candy/src/terminal.rs:59`와 [일치 조건](../../crates/candy/src/terminal.rs#L77)을 비교했다. [다른 tty를 거부하는 단언](../../crates/candy/src/terminal.rs#L731)과 [검증 가이드의 상속 사례](../../.agents/guides/terminal-and-ui-checks.md#L14)도 확인했다.
+   **Evidence** `README.md:120`, `crates/candy/src/cli.rs:236`, `crates/candy/src/browse/mod.rs:501`, `crates/candy/src/terminal/probe.rs:52`와 [일치 조건](../../crates/candy/src/terminal/probe.rs#L70)을 비교했다. [다른 tty를 거부하는 단언](../../crates/candy/src/terminal/probe.rs#L245)과 [검증 가이드의 상속 사례](../../.agents/guides/terminal-and-ui-checks.md#L14)도 확인했다.
 
    **Suggested update** 자동 감지 조건에 출력 tty 일치를 추가하고 예상 밖의 동작이 생기면 현재 터미널이 가리키는 tmux 세션을 확인하도록 안내한다.
 
@@ -48,7 +48,7 @@
 - `git ls-files '*.md' '*.txt' '*.html' | awk -F. '{print $NF}' | sort | uniq -c` 결과는 HTML 15개, Markdown 41개, 텍스트 2개다. `git ls-files '*.html' | cut -d/ -f1 | sort | uniq -c` 결과는 docs 2개, scripts 10개, site 3개다. 이 보고서 추가 전 집계다.
 - `python3 -B ~/.agents/skills/docs-sync-audit/scripts/docs_drift.py --top 30`은 문서 43개에서 후보 14건을 표시했다. `Env names in code: 0   documented: 10`은 실제 사용 여부와 다르다. 아래와 같이 모두 재확인했다.
   - `docs/releasing.md:13`, `docs/releasing.md:21`은 검사기가 경로 맨 앞의 점을 누락했다. `readlink .agents/skills/ciao-package-macos-dmg`과 `ls -l .agents/skills/ciao-package-macos-dmg/scripts/{package_dmg,install_from_dmg}.sh`로 이 Mac의 공유 스킬과 실행 파일을 확인했다. `docs/reviews/performance-audit-2026-12-13.md:74`와 `:75`는 [앞서 이동한 작업 폴더](performance-audit-2026-12-13.md#L70)에서 `ls -l`로 `measure_resize.py`의 존재를 확인했다. 임시 폴더를 지우면 이 재실행 절차는 쓸 수 없다.
-  - `rg -n 'CANDY_TEST_APPEARANCE|CANDY_APP|SSH_CLIENT|SSH_CONNECTION|SSH_TTY|const QUERY_ID|CARGO_TARGET_DIR|SIGNING_IDENTITY|CANDY_SWIFT_BUILD_SYSTEM|CANDY_PREVIEW_URL' macos/Sources/Candy/main.swift crates/candy/src/{launcher,terminal}.rs scripts/{swift,build-app,release,build-og}.sh`로 대조했다. `macos/Sources/Candy/main.swift:9`, `crates/candy/src/launcher.rs:131`, `crates/candy/src/terminal.rs:299`, `scripts/swift.sh:9`, `scripts/swift.sh:21`, `scripts/release.sh:20`, `scripts/build-og.sh:21`에서 참조한다. `crates/candy/src/terminal.rs:16`의 `QUERY_ID`는 Rust 상수다.
+  - `rg -n 'CANDY_TEST_APPEARANCE|CANDY_APP|SSH_CLIENT|SSH_CONNECTION|SSH_TTY|const QUERY_ID|CARGO_TARGET_DIR|SIGNING_IDENTITY|CANDY_SWIFT_BUILD_SYSTEM|CANDY_PREVIEW_URL' macos/Sources/Candy/main.swift crates/candy/src/{launcher,terminal,terminal/probe}.rs scripts/{swift,build-app,release,build-og}.sh`로 대조했다. `macos/Sources/Candy/main.swift:9`, `crates/candy/src/launcher.rs:131`, `crates/candy/src/terminal.rs:126`, `scripts/swift.sh:9`, `scripts/swift.sh:21`, `scripts/release.sh:20`, `scripts/build-og.sh:21`에서 참조한다. `crates/candy/src/terminal/probe.rs:11`의 `QUERY_ID`는 Rust 상수다.
 - `target/debug/candy --help`와 `for command_name in browse edit inspect resize rotate crop mosaic flatten; do target/debug/candy "$command_name" --help | rg '^Usage:'; done`으로 명령과 인자 형태를 확인했다. PNG 파일과 같은 데이터를 표준 입력으로 보낸 경우 모두 표준 출력 리디렉션을 거부했다. 이는 `README.md:122`의 설명과 일치한다.
 - 아래 명령으로 검사 명령의 종료 코드, JSON의 픽셀 오류와 표준 오류를 확인했다. PNG는 `0 None`, 형식 미인식 입력은 `1 empty candy: Unknown image format`이었다. 여기서 `None`은 JSON의 null, `empty`는 빈 표준 출력이다.
 

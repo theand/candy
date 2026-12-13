@@ -20,7 +20,7 @@
 
 1. [작업 지침](../../AGENTS.md), [터미널 검증 지침](../../.agents/guides/terminal-and-ui-checks.md), [탐색 동작](../../README.md#browse-a-directory)을 읽는다. 현재 별도 ADR이 없다.
 2. [격자의 보존과 누락 판정](../../crates/candy/src/browse/grid.rs#L127), [요청 확인](../../crates/candy/src/browse/loader.rs#L90), [결과 처리 순서](../../crates/candy/src/browse/mod.rs#L568)를 따라간다. 먼저 같은 파일을 다시 스캔할 때 어떤 요청을 폐기하는지 표시한다.
-3. [전송 방식](../../crates/candy/src/terminal.rs#L270)과 [즉시 완료 및 파일 완료](../../crates/candy/src/browse/mod.rs#L257)를 대조한다. 파일을 기다릴 때는 [그리기 전 검사](../../crates/candy/src/browse/mod.rs#L166)도 영향을 준다. [화면 테스트](../../crates/candy/src/browse/view.rs#L788)는 결과를 직접 넣는다.
+3. [전송 방식](../../crates/candy/src/terminal.rs#L97)과 [즉시 완료 및 파일 완료](../../crates/candy/src/browse/mod.rs#L257)를 대조한다. 파일을 기다릴 때는 [그리기 전 검사](../../crates/candy/src/browse/mod.rs#L166)도 영향을 준다. [화면 테스트](../../crates/candy/src/browse/view.rs#L788)는 결과를 직접 넣는다.
 
 검색 범위는 숨김 가이드, TODO, 기존 계획 두 건, 리뷰, 보관 문서와 전체 로컬 ref의 문서 이력이다. `Thumbnail`, `PendingFile`, 썸네일, `browse/mod.rs`, `browse/grid.rs`, `browse/loader.rs`를 대조했다. `77af511`의 요청 중복 방지, `d64df72`의 로딩 안내와 `4354977`의 ID 확보는 완료됐다. 즉시 전송과 파일 완료가 상태 표를 직접 바꾸는 두 곳을 정리하는 작업은 찾지 못해 신규 등록했다.
 

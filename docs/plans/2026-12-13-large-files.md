@@ -22,7 +22,15 @@
 
 ## 분리한다면 지킬 계약
 
-1. **문자 영역 검출**. [좌표 변환](../../crates/candy-macos/src/lib.rs#L469)과 [Vision 요청](../../crates/candy-macos/src/lib.rs#L618)은 모두 사용된다. 기존 전용 모듈이 없어 같은 디렉터리의 `vision.rs`가 두 함수와 Vision 전용 import를 맡는 방안을 권한다. `lib.rs`는 모듈 선언과 기존 `detect_text`, `vision_rect` 이름의 공개 재노출, 저장도 사용하는 비공개 `rgba_image`를 유지한다. 기존 테스트의 이름과 위치를 유지해 재노출 경로를 검증한다. 작업 스레드의 autoreleasepool, 이미지 수명, 오류와 타이밍 출력, Y축 반전과 패딩을 바꾸지 않는다. [통합 시험](../../crates/candy-macos/tests/formats_and_ocr.rs#L371), [CLI](../../crates/candy/src/cli.rs#L174), [FFI](../../crates/candy-ffi/src/lib.rs#L450), [예제](../../crates/candy-macos/examples/ocr-timing.rs#L26)를 확인한다.
-2. **터미널 탐지**. 별도 탐지 파일이 없어 `terminal/probe.rs`로 `TerminalGuard`, `QUERY_ID`, 지원 판정, tmux 조회와 응답 해석, `ensure_passthrough`를 함께 옮기는 방안을 검토한다. 부모의 기존 진입점과 가시성을 유지하고 송신, 이미지 ID, 파일 소비와 셀 크기는 부모에 둔다. [쿼리·버전 시험](../../crates/candy/src/terminal.rs#L676)과 [tmux 판정 시험](../../crates/candy/src/terminal.rs#L716)은 비공개 함수와 함께 옮겨 경로 변화를 대조한다. stdout 판정, 타임아웃, tty 복원 후 신호 차단 해제 순서를 보존한다.
+1. **문자 영역 검출**. [좌표 변환](../../crates/candy-macos/src/vision.rs#L11)과 [Vision 요청](../../crates/candy-macos/src/vision.rs#L40)은 모두 사용된다. 기존 전용 모듈이 없어 같은 디렉터리의 `vision.rs`가 두 함수와 Vision 전용 import를 맡는 방안을 권한다. `lib.rs`는 모듈 선언과 기존 `detect_text`, `vision_rect` 이름의 공개 재노출, 저장도 사용하는 비공개 `rgba_image`를 유지한다. 기존 테스트의 이름과 위치를 유지해 재노출 경로를 검증한다. 작업 스레드의 autoreleasepool, 이미지 수명, 오류와 타이밍 출력, Y축 반전과 패딩을 바꾸지 않는다. [통합 시험](../../crates/candy-macos/tests/formats_and_ocr.rs#L371), [CLI](../../crates/candy/src/cli.rs#L174), [FFI](../../crates/candy-ffi/src/lib.rs#L450), [예제](../../crates/candy-macos/examples/ocr-timing.rs#L26)를 확인한다.
+2. **터미널 탐지**. 별도 탐지 파일이 없어 `terminal/probe.rs`로 `TerminalGuard`, `QUERY_ID`, 지원 판정, tmux 조회와 응답 해석, `ensure_passthrough`를 함께 옮기는 방안을 검토한다. 부모의 기존 진입점과 가시성을 유지하고 송신, 이미지 ID, 파일 소비와 셀 크기는 부모에 둔다. [쿼리·버전 시험](../../crates/candy/src/terminal/probe.rs#L204)과 [tmux 판정 시험](../../crates/candy/src/terminal/probe.rs#L230)은 비공개 함수와 함께 옮겨 경로 변화를 대조한다. stdout 판정, 타임아웃, tty 복원 후 신호 차단 해제 순서를 보존한다.
 
 서로 독립적으로 검증한다. 두 경우 모두 새 의존성, 외부 공개 이름, 픽스처와 빌드 설정 변경은 필요하지 않다. 이동 전후 `cargo test --locked --workspace -- --list`에서 시험 이름과 개수를 대조하고 0건이면 중단한다. Rust 포맷·Clippy·전체 시험은 [저장소 지침](../../AGENTS.md#build-and-verification)을 따른다. Vision은 실제 macOS에서 OCR과 FFI를 확인하고, 터미널은 [검증 지침](../../.agents/guides/terminal-and-ui-checks.md)에 따라 실제 터미널과 tmux에서 별도로 확인한다. 이번 조사는 소스와 이력 대조까지 수행했다.
+
+## 2026-12-13 구현 결과
+
+`82585dc`에서 두 후보를 옮겼다. 함수 본문과 주석은 빈 줄을 제외하고 원문과 같다.
+
+- `candy-macos/src/lib.rs` 786줄에서 702줄, 새 `vision.rs` 95줄. `lib.rs`는 `pub use vision::{detect_text, vision_rect}`로 기존 경로를 유지하고 비공개 `rgba_image`를 계속 소유한다. 시험 위치와 이름은 그대로다.
+- `candy/src/terminal.rs` 843줄에서 613줄, 새 `terminal/probe.rs` 248줄. `supported`는 `pub use`, `placeholders_supported`와 `ensure_passthrough`는 `pub(crate) use`로 다시 내보내 호출부를 바꾸지 않았다. 탐지 시험 3개의 경로만 `terminal::tests`에서 `terminal::probe::tests`로 바뀌었다.
+- `cargo test --locked --workspace -- --list`는 전후 134개이고 위 3개 경로를 맞추면 같다. 포맷·Clippy·Rust 시험 134개, `scripts/build-app.sh --debug` 뒤 Swift 시험 36개가 통과했다. 실제 터미널·tmux 화면과 GUI OCR은 직접 확인하지 않았고 가상 터미널 시험으로 대신했다.

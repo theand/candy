@@ -49,7 +49,7 @@
 
 **쉽게 말하면** 어떤 확장자에 어떤 품질을 쓸 수 있는지 편집기와 저장 코드가 각각 안다. Rust 모듈이 인코딩 규칙을 모아 관리해도 CLI의 조기 오류와 저장 창의 설정 기억은 그대로 유지해야 한다.
 
-[CLI](../../crates/candy/src/cli.rs#L279)는 로드 전에 검사한다. [코어](../../crates/candy-core/src/lib.rs#L499)와 [Image I/O](../../crates/candy-macos/src/lib.rs#L501)는 형식과 인코더를 고르고 [Swift](../../macos/Sources/CandyKit/SaveFormatView.swift#L7)는 별칭과 품질 표시를 결정한다.
+[CLI](../../crates/candy/src/cli.rs#L279)는 로드 전에 검사한다. [코어](../../crates/candy-core/src/lib.rs#L499)와 [Image I/O](../../crates/candy-macos/src/lib.rs#L476)는 형식과 인코더를 고르고 [Swift](../../macos/Sources/CandyKit/SaveFormatView.swift#L7)는 별칭과 품질 표시를 결정한다.
 
 | 현재 | 개선 방향 |
 |---|---|

@@ -111,7 +111,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
 <h2>3. ARCH-002 내보내기 형식 판정과 품질 규칙 집중</h2>
 <p class="rating"><strong>권장 강도</strong> <span class="badge explore">검토 가치 있음 (Worth exploring)</span></p>
 <p class="explanation"><strong>쉽게 말하면</strong> 어떤 확장자에 어떤 품질을 쓸 수 있는지 편집기와 저장 코드가 각각 안다. Rust 모듈이 인코딩 규칙을 모아 관리해도 CLI의 조기 오류와 저장 창의 설정 기억은 그대로 유지해야 한다.</p>
-<p><a href="../../crates/candy/src/cli.rs#L279">CLI</a>는 로드 전에 검사한다. <a href="../../crates/candy-core/src/lib.rs#L499">코어</a>와 <a href="../../crates/candy-macos/src/lib.rs#L501">Image I/O</a>는 형식과 인코더를 고르고 <a href="../../macos/Sources/CandyKit/SaveFormatView.swift#L7">Swift</a>는 별칭과 품질 표시를 결정한다.</p>
+<p><a href="../../crates/candy/src/cli.rs#L279">CLI</a>는 로드 전에 검사한다. <a href="../../crates/candy-core/src/lib.rs#L499">코어</a>와 <a href="../../crates/candy-macos/src/lib.rs#L476">Image I/O</a>는 형식과 인코더를 고르고 <a href="../../macos/Sources/CandyKit/SaveFormatView.swift#L7">Swift</a>는 별칭과 품질 표시를 결정한다.</p>
 <div class="table-scroll"><table><thead><tr><th scope="col">현재</th><th scope="col">개선 방향</th></tr></thead><tbody><tr><td>형식과 품질을 여러 위치에서 해석</td><td>Rust 모듈에서 공통 규칙을 판정하고 각 어댑터에서 적용</td></tr></tbody></table></div>
 <div class="flow-pair">
 <figure class="flow-panel"><figcaption>현재</figcaption><svg viewBox="0 0 380 170" role="img" aria-label="CLI, 코어와 Image I/O, Swift가 각자 형식과 품질을 해석하는 흐름">
