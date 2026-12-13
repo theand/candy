@@ -2,9 +2,9 @@
 //! thread. Shared by the CLI and the Swift app through candy-ffi. SVG, which
 //! Image I/O does not decode, is rasterized by `candy_core::svg`.
 use anyhow::{Context, Result, bail, ensure};
-use candy_core::{PixelRect, validate_dimensions};
+use candy_core::validate_dimensions;
 use image::{DynamicImage, RgbaImage};
-use objc2::{AnyThread, rc::autoreleasepool};
+use objc2::rc::autoreleasepool;
 use objc2_core_foundation::{
     CFArray, CFBoolean, CFData, CFDictionary, CFMutableData, CFNumber, CFRetained, CFString,
     CFType, CGPoint, CGRect, CGSize, ConcreteType,
@@ -13,7 +13,7 @@ use objc2_core_graphics::{
     CGBitmapContextCreate, CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGContext,
     CGDataProvider, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo, kCGColorSpaceSRGB,
 };
-use objc2_foundation::{NSArray, NSDictionary, NSString};
+use objc2_foundation::NSString;
 use objc2_image_io::{
     CGImageDestination, CGImageSource, kCGImageDestinationLossyCompressionQuality,
     kCGImagePropertyColorModel, kCGImagePropertyDPIHeight, kCGImagePropertyDPIWidth,
@@ -25,8 +25,10 @@ use objc2_image_io::{
     kCGImageSourceTypeIdentifierHint,
 };
 use objc2_uniform_type_identifiers::UTType;
-use objc2_vision::{VNDetectTextRectanglesRequest, VNImageRequestHandler, VNRequest};
 use std::path::Path;
+
+mod vision;
+pub use vision::{detect_text, vision_rect};
 
 /// Display names for common type identifiers. Candy opens anything Image I/O
 /// decodes plus SVG; this list only names the formats people meet most.
@@ -465,33 +467,6 @@ fn native_metadata(source: &CGImageSource, uti: String, props: &CFDictionary) ->
     })
 }
 
-/// Vision uses normalized, bottom-left coordinates; Candy uses top-left pixels.
-pub fn vision_rect(
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    image_width: u32,
-    image_height: u32,
-) -> Option<PixelRect> {
-    if [x, y, width, height].iter().any(|v| !v.is_finite()) || width <= 0.0 || height <= 0.0 {
-        return None;
-    }
-    let padding = (height * f64::from(image_height) * 0.06).max(2.0);
-    PixelRect::from_points(
-        [
-            (x * f64::from(image_width) - padding) as f32,
-            ((1.0 - y - height) * f64::from(image_height) - padding) as f32,
-        ],
-        [
-            ((x + width) * f64::from(image_width) + padding) as f32,
-            ((1.0 - y) * f64::from(image_height) + padding) as f32,
-        ],
-        image_width,
-        image_height,
-    )
-}
-
 /// Saves `image` at `path`; the extension selects the format. HEIC, AVIF, TIFF
 /// (LZW), BMP and JPEG 2000 go through Image I/O, the rest through `candy_core`.
 pub fn save(image: &RgbaImage, path: &Path, overwrite: bool) -> Result<()> {
@@ -612,69 +587,10 @@ fn rgba_image(image: &RgbaImage) -> Result<CFRetained<CGImage>> {
     .context("Cannot create the image")
 }
 
-/// Detect candidate text bounds without transcribing their contents.
-/// Recognition is unnecessary for mosaic and can spend tens of seconds compiling
-/// Neural Engine language models, even when an image contains no text.
-pub fn detect_text(image: &RgbaImage) -> Result<Vec<PixelRect>> {
-    autoreleasepool(|_| {
-        let started = std::time::Instant::now();
-        let cg_image = rgba_image(image)?;
-        // SAFETY: The CGImage owns its pixel data and outlives the synchronous request.
-        let handler = unsafe {
-            VNImageRequestHandler::initWithCGImage_options(
-                VNImageRequestHandler::alloc(),
-                &cg_image,
-                &NSDictionary::new(),
-            )
-        };
-        let prepared = started.elapsed();
-        // SAFETY: This request is created and used on this worker thread.
-        let request = unsafe { VNDetectTextRectanglesRequest::new() };
-        let requests = NSArray::<VNRequest>::from_slice(&[&request]);
-        let configured = started.elapsed();
-        let timing = std::env::var_os("CANDY_OCR_TIMING").is_some();
-        if timing {
-            eprintln!(
-                "Text detection {}x{}: prepare={prepared:?}, configure={:?}; starting Vision",
-                image.width(),
-                image.height(),
-                configured - prepared
-            );
-        }
-        let result = handler.performRequests_error(&requests);
-        if timing {
-            eprintln!(
-                "Text detection Vision={:?}, success={}",
-                started.elapsed() - configured,
-                result.is_ok()
-            );
-        }
-        result.map_err(|e| anyhow::anyhow!("Text detection failed: {e}"))?;
-        let mut regions = Vec::new();
-        // SAFETY: The request has completed; its retained observations stay local.
-        if let Some(results) = unsafe { request.results() } {
-            for observation in results.iter() {
-                // SAFETY: The observation is a retained Vision rectangle observation.
-                let bounds = unsafe { observation.boundingBox() };
-                if let Some(rect) = vision_rect(
-                    bounds.origin.x,
-                    bounds.origin.y,
-                    bounds.size.width,
-                    bounds.size.height,
-                    image.width(),
-                    image.height(),
-                ) {
-                    regions.push(rect);
-                }
-            }
-        }
-        Ok(regions)
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use candy_core::PixelRect;
     use image::Rgba;
 
     #[test]
