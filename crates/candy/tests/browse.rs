@@ -377,3 +377,115 @@ fn the_grid_uploads_a_thumbnail_per_image_and_enter_opens_the_selection_large() 
         assert!(text[exit..].contains(&format!("a=d,d=I,i={id},q=2")));
     }
 }
+
+/// Local-tmux file uploads so far: image ID, temp file, and offset in `text`.
+/// A name counts once its packet terminator has arrived.
+fn file_uploads(text: &str) -> Vec<(u32, PathBuf, usize)> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    text.match_indices("a=T,U=1,i=")
+        .filter_map(|(at, start)| {
+            let rest = &text[at + start.len()..];
+            let (control, payload) = rest.split_once(';')?;
+            let control = control.strip_suffix(",t=t")?;
+            let (name, _) = payload.split_once('\x1b')?;
+            let id = control.split(',').next()?.parse().ok()?;
+            let name = STANDARD.decode(name).ok()?;
+            Some((id, PathBuf::from(OsString::from_vec(name)), at))
+        })
+        .collect()
+}
+
+/// Whether `text` paints cells in the indexed colour that carries `id`.
+fn colored(text: &str, id: u32) -> bool {
+    let color = format!("38;5;{}", id as u8);
+    text.match_indices(&color)
+        .any(|(at, _)| matches!(text.as_bytes().get(at + color.len()), Some(b';' | b'm')))
+}
+
+#[test]
+fn a_rescan_discards_a_thumbnail_file_the_terminal_has_not_read() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../candy-macos/tests/fixtures");
+    let temp = tempfile::tempdir().unwrap();
+    // Handoff PNGs must stay out of the browsed folder, or a rescan lists them.
+    let [album, bin, tmp] = ["album", "bin", "tmp"].map(|name| temp.path().join(name));
+    for dir in [&album, &bin, &tmp] {
+        std::fs::create_dir(dir).unwrap();
+    }
+    std::fs::copy(fixtures.join("sample.png"), album.join("only.png")).unwrap();
+    let tmux = bin.join("tmux");
+    std::fs::write(&tmux, "#!/bin/sh\necho on\n").unwrap();
+    std::fs::set_permissions(&tmux, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_candy"));
+    command
+        .args(["browse", "--display", "kitty"])
+        .arg(&album)
+        .env("TERM", "xterm-kitty")
+        .env("TMUX", "test")
+        .env("PATH", &bin)
+        .env("TMPDIR", &tmp);
+    for var in ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"] {
+        command.env_remove(var);
+    }
+    let placeholder = "\u{10eeee}";
+    let mut stage = 0;
+    let (mut preview, mut old, mut new) = (0, 0, 0);
+    let (mut old_at, mut new_at) = (0, 0);
+    let mut old_files_gone = false;
+    // Act as the terminal: read (unlink) a file by deleting it, or hold it.
+    let output = common::run(command, None, None, |bytes, master| {
+        let text = String::from_utf8_lossy(bytes);
+        let uploads = file_uploads(&text);
+        match stage {
+            0 if !uploads.is_empty() => {
+                preview = uploads[0].0;
+                let _ = std::fs::remove_file(&uploads[0].1);
+                stage = 1;
+            }
+            1 if text[uploads[0].2..].contains(placeholder) => {
+                master.write_all(b"\t").unwrap();
+                stage = 2;
+            }
+            // The tile's file stays unread while the folder is scanned again.
+            2 if let Some(upload) = uploads.iter().find(|u| u.0 != preview) => {
+                (old, old_at) = (upload.0, upload.2);
+                master.write_all(b"r").unwrap();
+                stage = 3;
+            }
+            3 if let Some(upload) = uploads.iter().find(|u| u.0 != preview && u.0 != old) => {
+                // Includes a 500 ms handoff retry, which re-sends the old ID.
+                old_files_gone = uploads.iter().filter(|u| u.0 == old).all(|u| !u.1.exists());
+                new = upload.0;
+                new_at = upload.2;
+                let _ = std::fs::remove_file(&upload.1);
+                stage = 4;
+            }
+            4 if colored(&text[new_at..], new) => {
+                master.write_all(b"q").unwrap();
+                stage = 5;
+            }
+            _ => {}
+        }
+    });
+    assert!(
+        stage == 5 && output.status.success(),
+        "stage {stage}, {:?}: {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(old_files_gone, "the stale tile file outlived the rescan");
+    let old_delete = text
+        .find(&format!("a=d,d=I,i={old},q=2"))
+        .expect("the stale tile ID was never deleted");
+    assert!(
+        old_delete < new_at,
+        "the stale ID was deleted only after the new upload"
+    );
+    assert!(!colored(&text[old_at..], old));
+    assert!(text[new_at..].contains(placeholder));
+    for (_, path, _) in file_uploads(&text) {
+        assert!(!path.exists(), "{}", path.display());
+    }
+}
