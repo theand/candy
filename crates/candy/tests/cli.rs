@@ -239,3 +239,107 @@ fn quality_options_encode_and_invalid_combinations_never_replace_output() {
     );
     assert_eq!(candy_macos::load(&path).unwrap().height(), 128);
 }
+
+/// Runs a forced edit whose output names the input under another path and
+/// returns the temp dir, input and alias for alias-specific checks.
+fn force_output_to_alias(
+    make_alias: fn(&Path, &Path) -> std::io::Result<()>,
+    message: &str,
+) -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let temp = tempfile::tempdir().unwrap();
+    let src = temp.path().join("original.png");
+    // A .png alias keeps format validation from rejecting it first.
+    let alias = temp.path().join("alias.png");
+    std::fs::copy(source(), &src).unwrap();
+    make_alias(&src, &alias).unwrap();
+    let original = std::fs::read(&src).unwrap();
+    let result = run(&["rotate", "--cw", "--force"], &src, &alias);
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(result.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains(message), "{stderr}");
+    assert_eq!(std::fs::read(&src).unwrap(), original);
+    (temp, src, alias)
+}
+
+#[test]
+fn force_never_replaces_the_original_through_a_hard_link() {
+    use std::os::unix::fs::MetadataExt;
+    let (_temp, src, alias) = force_output_to_alias(
+        |src, alias| std::fs::hard_link(src, alias),
+        "Output refers to the original image",
+    );
+    let (a, b) = (
+        std::fs::metadata(&src).unwrap(),
+        std::fs::metadata(&alias).unwrap(),
+    );
+    assert_eq!((a.dev(), a.ino()), (b.dev(), b.ino()));
+    assert_eq!(a.nlink(), 2);
+}
+
+#[test]
+fn force_never_replaces_the_original_through_a_symlink() {
+    let (_temp, src, alias) = force_output_to_alias(
+        |src, alias| std::os::unix::fs::symlink(src, alias),
+        "Choose a different output file to preserve the original",
+    );
+    assert!(
+        std::fs::symlink_metadata(&alias)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(std::fs::read_link(&alias).unwrap(), src);
+}
+
+/// Rewrites the frame header of a baseline or progressive JPEG.
+fn set_jpeg_dimensions(jpeg: &mut [u8], width: u16, height: u16) {
+    assert_eq!(jpeg[..2], [0xff, 0xd8], "missing SOI");
+    let mut at = 2;
+    loop {
+        assert_eq!(jpeg[at], 0xff, "expected a marker at {at}");
+        while jpeg[at] == 0xff {
+            at += 1;
+        }
+        let marker = jpeg[at];
+        let segment = at - 1;
+        assert_ne!(marker, 0xda, "reached SOS without a frame header");
+        let length = usize::from(u16::from_be_bytes([jpeg[at + 1], jpeg[at + 2]]));
+        if matches!(marker, 0xc0 | 0xc2) {
+            // FF Cn, length (2), precision (1), height (2), width (2)
+            jpeg[segment + 5..segment + 7].copy_from_slice(&height.to_be_bytes());
+            jpeg[segment + 7..segment + 9].copy_from_slice(&width.to_be_bytes());
+            return;
+        }
+        at += 1 + length;
+    }
+}
+
+#[test]
+fn inspect_reports_headers_of_an_image_over_the_pixel_limit() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("huge.jpg");
+    let mut jpeg = std::fs::read(source().with_file_name("sample.jpg")).unwrap();
+    set_jpeg_dimensions(&mut jpeg, 10_000, 10_000);
+    std::fs::write(&path, jpeg).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_candy"))
+        .arg("inspect")
+        .arg(&path)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["format"], "JPEG");
+    assert_eq!(report["width"], 10_000);
+    assert_eq!(report["height"], 10_000);
+    assert!(report["pixels"].is_null());
+    let error = report["pixels_error"].as_str().unwrap();
+    assert!(
+        error.contains("Image exceeds the 64-megapixel limit"),
+        "{error}"
+    );
+}
